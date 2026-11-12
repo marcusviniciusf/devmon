@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check translations
+        run: |
+          python3 scripts/localizations.py | tee /tmp/l10n.txt
+          grep -q "^missing: \[\]" /tmp/l10n.txt
+          ! grep -q "FORMAT MISMATCH" /tmp/l10n.txt
+      - name: Build app
+        run: ./build.sh --zip --dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevMon
+          path: |
+            build/DevMon.zip
+            build/DevMon.dmg

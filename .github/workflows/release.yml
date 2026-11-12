@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stamp version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Support/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" Support/Info.plist
+
+      - name: Build app, zip and dmg
+        run: ./build.sh --zip --dmg
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/DevMon.dmg build/DevMon.zip \
+            --title "DevMon $GITHUB_REF_NAME" --generate-notes
+
+      # Point the Homebrew cask at the new zip so `brew upgrade` picks it up.
+      - name: Update Homebrew cask
+        run: |
+          SHA=$(shasum -a 256 build/DevMon.zip | awk '{print $1}')
+          git checkout -- Support/Info.plist
+          git checkout main
+          sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 .*/  sha256 \"$SHA\"/" Casks/devmon.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update cask to $VERSION" && git push origin main || echo "Cask already up to date"

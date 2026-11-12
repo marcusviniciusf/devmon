@@ -1,0 +1,452 @@
+import AppKit
+import SwiftUI
+
+struct AppRow: Identifiable, Hashable {
+    let name: String
+    let pids: [pid_t]
+    let rss: Double
+    let cpu: Double
+    var energy: Double? = nil
+    var id: String { name }
+}
+
+struct Insight: Equatable {
+    enum Level { case danger, warning, ok }
+    enum Action: Equatable { case terminate(name: String, pids: [pid_t]), shutdown(Emulator), openCleanup, none }
+    let level: Level
+    let title: String
+    let detail: String
+    let actionLabel: String
+    let action: Action
+}
+
+/// Single source of truth. Fast tick (2s open / 5s closed) for system + processes,
+/// slow tick (10s open / 60s closed) for shell-based dev data, very slow (5 min) for Bluetooth and SSD,
+/// and a cleanup scan at launch, every 2h, and when the cleanup window opens.
+@MainActor
+final class Store: ObservableObject {
+    @Published var system = SystemSnapshot()
+    @Published var apps: [AppRow] = []
+    @Published var projects: [ProjectGroup] = []
+    @Published var ports: [PortInfo] = []
+    @Published var emulators: [Emulator] = []
+    @Published var orphans: [Orphan] = []
+    @Published var cleanItems: [CleanItem] = []
+    @Published var cleanSelection: Set<String> = []
+    @Published var cleanScanning = false
+    @Published var cleanRunning = false
+    @Published var cleanResult: String?
+    @Published var cleanFailed = false
+    @Published var trashSize: Double?
+    @Published var health = HealthSnapshot()
+    @Published var insight: Insight?
+    @Published var resolvedMessage: String?
+    @Published var caffeinated = false
+    @Published var popoverOpen = false { didSet { reschedule() } }
+
+    private let systemSampler = SystemSampler()
+    private let processSampler = ProcessSampler()
+    private let queue = DispatchQueue(label: "devmon.sampler", qos: .utility)
+    private var fastTimer: Timer?
+    private var slowTimer: Timer?
+    private var verySlowTimer: Timer?
+    var procs: [ProcInfo] = []
+    private var caffeinateProcess: Process?
+    /// Shell-based readers wait on child processes; keep them off the fast queue so the rings never stall.
+    private let slowQueue = DispatchQueue(label: "devmon.slow", qos: .utility)
+    private var slowTicks = 0
+    private var fastTicks = 0
+    private var verySlowTicks = 0
+
+    init() {
+        if Self.isDemo { loadDemo(); return }   // no sampling, no timers
+        tickFast()
+        tickSlow()
+        tickVerySlow()
+        reschedule()
+        // lsof is the expensive part: every 10s while open, every 60s while closed.
+        slowTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.slowTicks += 1
+                if self.popoverOpen || self.slowTicks % 6 == 0 { self.tickSlow() }
+            }
+        }
+        verySlowTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tickVerySlow() }
+        }
+    }
+
+    private func reschedule() {
+        guard !Self.isDemo else { return }
+        fastTimer?.invalidate()
+        let interval: TimeInterval = popoverOpen ? 2 : 5
+        fastTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tickFast() }
+        }
+        if popoverOpen { tickSlow() }
+    }
+
+    // MARK: Ticks
+
+    /// System metrics every tick (2s open, 5s closed); the process table every 4s open, 15s closed.
+    func tickFast(forceProcs: Bool = false) {
+        guard !Self.isDemo else { return }
+        fastTicks += 1
+        let wantProcs = forceProcs || procs.isEmpty || fastTicks % (popoverOpen ? 2 : 3) == 0
+        guard wantProcs else {
+            queue.async { [systemSampler] in
+                let sys = systemSampler.sample()
+                DispatchQueue.main.async { self.system = sys }
+            }
+            return
+        }
+        let ports = self.ports
+        queue.async { [systemSampler, processSampler] in
+            let sys = systemSampler.sample()
+            let procs = processSampler.sample()
+            let groups = processSampler.groupByProject(procs, ports: ports)
+            let apps = Self.aggregate(procs)
+            DispatchQueue.main.async {
+                let energy = Dictionary(uniqueKeysWithValues: self.apps.compactMap { a in a.energy.map { (a.name, $0) } })
+                self.system = sys
+                self.procs = procs
+                self.apps = apps.map { var a = $0; a.energy = energy[a.name]; return a }
+                self.projects = groups
+                self.recomputeInsight()
+            }
+        }
+    }
+
+    func tickSlow() {
+        guard !Self.isDemo else { return }
+        let procs = self.procs
+        slowQueue.async {
+            let ports = DevSampler.ports()
+            let emus = DevSampler.emulators(procs: procs)
+            let orphans = DevSampler.orphans(procs: procs, ports: ports)
+            let blockers = HealthSampler.sleepBlockers()
+            let battery = HealthSampler.battery()
+            DispatchQueue.main.async {
+                self.ports = ports.map { p in
+                    var p = p
+                    p.project = self.projects.first { $0.procs.contains { $0.pid == p.pid } }?.name ?? ""
+                    return p
+                }
+                self.emulators = emus
+                self.orphans = orphans
+                self.health.sleepBlockers = blockers.filter { $0 != "caffeinate" || !self.caffeinated }
+                self.health.battery = battery
+                self.recomputeInsight()
+            }
+        }
+    }
+
+    func tickVerySlow() {
+        guard !Self.isDemo else { return }
+        // du over node_modules is heavy (~15s, several cores): launch, every 2h, and when the window opens.
+        if verySlowTicks % 24 == 0 { scanCleanup() }
+        verySlowTicks += 1
+        DispatchQueue.global(qos: .background).async {
+            let bt = HealthSampler.bluetooth()
+            let ssd = HealthSampler.ssdOK()
+            DispatchQueue.main.async {
+                self.health.bluetooth = bt
+                self.health.ssdOK = ssd
+            }
+        }
+    }
+
+    // MARK: Cleanup
+
+    var cleanTotal: Double { cleanItems.reduce(0) { $0 + $1.size } }
+    var cleanSelectedTotal: Double { cleanItems.filter { cleanSelection.contains($0.id) }.reduce(0) { $0 + $1.size } }
+
+    private var ignoredPaths: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "cleanupIgnored") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "cleanupIgnored") }
+    }
+
+    func scanCleanup() {
+        guard !Self.isDemo else { return }
+        guard !cleanScanning else { return }
+        // The scan needs running processes to protect repos in use; wait for the first process sample.
+        if procs.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.scanCleanup() }
+            return
+        }
+        cleanScanning = true
+        var ctx = Cleaner.Context()
+        ctx.busyDirs = procs.map(\.cwd).filter { !$0.isEmpty && $0 != "/" }
+        ctx.runningAVDs = Set(emulators.filter { $0.kind == .android }.map(\.name))
+        ctx.processNames = Array(Set(apps.map { $0.name.lowercased() }))
+        let ignored = ignoredPaths
+        DispatchQueue.global(qos: .utility).async {
+            let items = Cleaner.scan(ctx).filter { !ignored.contains($0.path) }
+            let trash = Cleaner.trashSize()
+            DispatchQueue.main.async {
+                // Keep the user's picks across rescans; new items get their default.
+                let known = Set(self.cleanItems.map(\.id))
+                let picked = self.cleanSelection
+                self.cleanItems = items
+                self.cleanSelection = Set(items.filter { known.contains($0.id) ? picked.contains($0.id) : ($0.preselect && $0.inUse == nil) }.map(\.id))
+                self.trashSize = trash
+                self.cleanScanning = false
+                self.recomputeInsight()
+            }
+        }
+    }
+
+    func ignore(_ item: CleanItem) {
+        ignoredPaths.insert(item.path)
+        cleanItems.removeAll { $0.path == item.path }
+        cleanSelection.remove(item.id)
+    }
+
+    func resetIgnored() { ignoredPaths = []; scanCleanup() }
+
+    func runCleanup(_ only: [CleanItem]? = nil) {
+        let items = only ?? cleanItems.filter { cleanSelection.contains($0.id) }
+        guard !items.isEmpty, !cleanRunning, !Self.isDemo else { return }   // demo paths are fake
+        cleanRunning = true
+        cleanResult = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            var moved = 0.0, pruned = 0.0
+            var errors: [String] = []
+            for item in items {
+                if let err = Cleaner.clean(item) { errors.append("\(item.title): \(err)"); continue }
+                if case .command = item.method { pruned += item.size } else { moved += item.size }
+            }
+            DispatchQueue.main.async {
+                var parts: [String] = []
+                if moved > 0 { parts.append(L("%@ moved to the Trash. The space comes back when you empty the Trash.", Format.bytes(moved))) }
+                if pruned > 0 { parts.append(L("Tool cleanup ran on %@ of caches.", Format.bytes(pruned))) }
+                if !errors.isEmpty { parts.append(L("Failed: %@", errors.prefix(3).joined(separator: "; "))) }
+                self.cleanFailed = !errors.isEmpty
+                self.cleanResult = parts.joined(separator: " ")
+                self.cleanRunning = false
+                self.scanCleanup()
+            }
+        }
+    }
+
+    func emptyTrash() {
+        guard !Self.isDemo else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let err = Cleaner.emptyTrash()
+            DispatchQueue.main.async {
+                self.cleanResult = err.map { L("Couldn't empty the Trash: %@", $0) } ?? L("Trash emptied.")
+                self.cleanFailed = err != nil
+                self.trashSize = err == nil ? 0 : self.trashSize
+                self.system = self.system   // nudge the disk ring
+            }
+        }
+    }
+
+    func loadEnergy() {
+        guard !Self.isDemo else { return }
+        queue.async {
+            // top needs two samples to compute the power column.
+            let out = Shell.run("/usr/bin/top", ["-l", "2", "-n", "15", "-o", "power", "-stats", "pid,power"])
+            var power: [pid_t: Double] = [:]
+            let blocks = out.components(separatedBy: "PID ")
+            for line in (blocks.last ?? "").split(separator: "\n").dropFirst() {
+                let cols = line.split(separator: " ", omittingEmptySubsequences: true)
+                if cols.count >= 2, let pid = pid_t(cols[0]), let p = Double(cols[1]) { power[pid] = p }
+            }
+            DispatchQueue.main.async {
+                self.apps = self.apps.map { row in
+                    var r = row
+                    let e = row.pids.compactMap { power[$0] }.reduce(0, +)
+                    r.energy = e
+                    return r
+                }
+            }
+        }
+    }
+
+    // MARK: Derived
+
+    /// One process inside an aggregated row, described so you can tell the 25 `node`s apart.
+    struct ProcDetail: Identifiable {
+        let pid: pid_t
+        let what: String      // e.g. "metro start", "jest --watch", "Renderer"
+        let project: String   // repo or worktree name, or the cwd folder
+        let rss: Double
+        let cpu: Double
+        var id: pid_t { pid }
+    }
+
+    private var commandCache: [pid_t: String] = [:]
+
+    func details(of row: AppRow) -> [ProcDetail] {
+        let pids = Set(row.pids)
+        return procs.filter { pids.contains($0.pid) }.map { p in
+            let what = commandCache[p.pid] ?? {
+                let c = Self.describe(p)
+                commandCache[p.pid] = c
+                return c
+            }()
+            let project = projects.first { $0.procs.contains { $0.pid == p.pid } }?.name
+                ?? (p.cwd.isEmpty || p.cwd == "/" ? "" : (p.cwd as NSString).lastPathComponent)
+            return ProcDetail(pid: p.pid, what: what, project: project, rss: p.rss, cpu: p.cpu)
+        }
+        .sorted { $0.rss > $1.rss }
+    }
+
+    /// Short human label for a process: the script a runtime is running, or the helper role of an app.
+    nonisolated private static func describe(_ p: ProcInfo) -> String {
+        let exe = (p.path as NSString).lastPathComponent
+        // App helpers: "Brave Browser Helper (Renderer)" -> "Renderer"
+        if let open = exe.firstIndex(of: "("), let close = exe.lastIndex(of: ")"), open < close {
+            return String(exe[exe.index(after: open)..<close])
+        }
+        let args = ProcessSampler.arguments(p.pid).dropFirst()
+        var parts: [String] = []
+        for a in args {
+            if a.hasPrefix("--type=") { return String(a.dropFirst(7)) }
+            if a.hasPrefix("-") { if parts.isEmpty { continue } else { parts.append(a); break } }
+            // Paths become their meaningful tail: ".../node_modules/.bin/metro" -> "metro"
+            var name = a.contains("/") ? (a as NSString).lastPathComponent : a
+            if ["index.js", "cli.js", "main.js", "index.mjs", "cli.mjs"].contains(name) {
+                name = ((a as NSString).deletingLastPathComponent as NSString).lastPathComponent
+                if name == "bin" || name == "dist" || name == "build" {
+                    name = (((a as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent as NSString).lastPathComponent
+                }
+            }
+            parts.append(name)
+            if parts.count == 2 { break }
+        }
+        let text = parts.joined(separator: " ")
+        return text.isEmpty ? (exe.isEmpty ? p.name : exe) : String(text.prefix(40))
+    }
+
+    nonisolated private static func aggregate(_ procs: [ProcInfo]) -> [AppRow] {
+        var byName: [String: (pids: [pid_t], rss: Double, cpu: Double)] = [:]
+        for p in procs {
+            byName[p.name, default: ([], 0, 0)].pids.append(p.pid)
+            byName[p.name]!.rss += p.rss
+            byName[p.name]!.cpu += p.cpu
+        }
+        return byName.map { AppRow(name: $0.key, pids: $0.value.pids, rss: $0.value.rss, cpu: $0.value.cpu) }
+    }
+
+    func recomputeInsight() {
+        let s = system
+        // "node" or "java" summed across every repo is not one thing you can safely kill.
+        // For generic runtimes, point at the heaviest project instead.
+        let generic: Set<String> = ["node", "java", "python3", "ruby", "bun", "deno"]
+        var topMem = apps.filter { !generic.contains($0.name) }.max { $0.rss < $1.rss }
+        if let proj = projects.first, proj.rss > (topMem?.rss ?? 0) {
+            topMem = AppRow(name: proj.name, pids: proj.procs.map(\.pid), rss: proj.rss, cpu: proj.cpu)
+        }
+        let idleAndroid = emulators.first { $0.kind == .android }
+
+        if s.swapFraction > 0.6 || s.memPressureLevel >= 4 {
+            let swap = Format.bytes(s.swapUsed)
+            if let emu = idleAndroid, emu.rss > 2 * 1_073_741_824 {
+                insight = Insight(level: .danger, title: L("Out of memory"),
+                                  detail: L("Swap %@. Emulator %@ uses %@.", swap, emu.name, Format.bytes(emu.rss)),
+                                  actionLabel: L("Shut down emulator"), action: .shutdown(emu))
+            } else if let top = topMem {
+                insight = Insight(level: .danger, title: L("Out of memory"),
+                                  detail: L("Swap %@. %@ uses %@.", swap, top.name, Format.bytes(top.rss)),
+                                  actionLabel: L("Quit %@", top.name), action: .terminate(name: top.name, pids: top.pids))
+            }
+            return
+        }
+        if s.diskTotal > 0, s.diskFree / s.diskTotal < 0.1 {
+            let total = cleanTotal
+            insight = Insight(level: .warning, title: L("Disk almost full"),
+                              detail: L("%@ free. Dev caches add up to %@.", Format.bytes(s.diskFree), Format.bytes(total)),
+                              actionLabel: L("Open cleanup"), action: .openCleanup)
+            return
+        }
+        if s.thermal == .serious || s.thermal == .critical {
+            let top = apps.max { $0.cpu < $1.cpu }
+            insight = Insight(level: .warning, title: L("Mac is heating up"),
+                              detail: L("macOS is throttling. %@ at %ld%% CPU.", top?.name ?? "", Int(top?.cpu ?? 0)),
+                              actionLabel: "", action: .none)
+            return
+        }
+        if s.memPressureLevel == 2, let top = topMem {
+            insight = Insight(level: .warning, title: L("Memory under pressure"),
+                              detail: L("%@ uses %@.", top.name, Format.bytes(top.rss)),
+                              actionLabel: L("Quit"), action: .terminate(name: top.name, pids: top.pids))
+            return
+        }
+        insight = nil
+    }
+
+    // MARK: Actions
+
+    func terminate(pids: [pid_t], force: Bool) {
+        guard !Self.isDemo else { return }
+        Actions.terminate(pids, force: force)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.tickFast(forceProcs: true); self.tickSlow() }
+    }
+
+    func shutdown(_ emu: Emulator) {
+        guard !Self.isDemo else { return }
+        emulators.removeAll { $0.id == emu.id }
+        queue.async {
+            Actions.shutdown(emu)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.tickSlow(); self.tickFast(forceProcs: true) }
+        }
+    }
+
+    func runInsightAction() {
+        guard let i = insight else { return }
+        switch i.action {
+        case .terminate(let name, let pids):
+            terminate(pids: pids, force: false)
+            resolvedMessage = L("%@ quit.", name)
+        case .shutdown(let emu):
+            let freed = Format.bytes(emu.rss)
+            shutdown(emu)
+            resolvedMessage = L("Emulator shut down. %@ freed.", freed)
+        case .openCleanup, .none:
+            break
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.resolvedMessage = nil }
+    }
+
+    func toggleCaffeinate() {
+        caffeinated.toggle()
+        Actions.setCaffeinate(caffeinated, process: &caffeinateProcess)
+    }
+
+    /// Generated text (cleanup items, orphan reasons, insight) is built in the old language; rebuild it.
+    func languageChanged() {
+        recomputeInsight()
+        tickSlow()
+        scanCleanup()
+    }
+
+    /// Always English: it gets pasted into tickets and threads.
+    func diagnosticsText() -> String {
+        let s = system
+        var lines = [
+            "DevMon · \(s.model) · up \(Format.duration(s.uptime))",
+            "CPU \(Int(s.cpuUsage * 100))% · load \(String(format: "%.1f", s.loadAvg))",
+            "Memory \(Format.bytes(s.memUsed)) / \(Format.bytes(s.memTotal)) · swap \(Format.bytes(s.swapUsed)) · pressure \(s.memPressureLevel)",
+            "Disk \(Format.bytes(s.diskFree)) free of \(Format.bytes(s.diskTotal))",
+            "",
+            "Top memory:",
+        ]
+        for a in apps.sorted(by: { $0.rss > $1.rss }).prefix(5) {
+            lines.append("  \(a.name): \(Format.bytes(a.rss)), \(Int(a.cpu))% CPU")
+        }
+        lines.append("Top CPU:")
+        for a in apps.sorted(by: { $0.cpu > $1.cpu }).prefix(5) {
+            lines.append("  \(a.name): \(Int(a.cpu))%")
+        }
+        if !ports.isEmpty {
+            lines.append("Ports: " + ports.map { ":\($0.port) \($0.command)" }.joined(separator: ", "))
+        }
+        if !emulators.isEmpty {
+            lines.append("Emulators: " + emulators.map { "\($0.name) (\(Format.bytes($0.rss)))" }.joined(separator: ", "))
+        }
+        return lines.joined(separator: "\n")
+    }
+}

@@ -1,0 +1,218 @@
+# DevMon
+
+**Your Mac's vitals, and the mess your dev tools leave behind, one click away in the menu bar.**
+
+DevMon is a small, native macOS menu bar app for developers. It tells you why your Mac is slow, which project is eating memory, what is listening on port 3000, and where your disk went. You can fix all of it from the same place.
+
+<p align="center">
+  <img src="docs/screenshots/popover.png" width="320" alt="DevMon popover: CPU, memory and disk rings, processes by memory, listening ports and health">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/cleanup.png" width="460" alt="DevMon cleanup window with Xcode, Android and package caches grouped by category">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-6-orange" alt="Swift 6">
+  <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
+</p>
+
+## Why
+
+- **Activity Monitor tells you what, not why.** DevMon names the culprit, for example *"Swap 5.6 GB. Emulator Pixel 9 uses 6.2 GB"*, and offers a button to shut it down.
+- **Dev work is grouped by project, not by binary.** Twenty-six `node` processes become `acme-web`, `api-server` and the worktree you forgot about.
+- **Dev tools hoard disk.** DerivedData, simulators, AVDs, Gradle caches, and the `node_modules` of projects you haven't touched in months. DevMon finds them and cleans them safely.
+
+## Features
+
+**At a glance**
+- CPU and memory in the menu bar. MEM turns orange, then red, under memory pressure.
+- CPU, memory and disk rings, plus load, swap, GPU and free space.
+- An alert that names the process causing trouble, with a one-click fix.
+
+**Processes**
+- Top apps by memory, CPU or energy. Expand any row to see each process inside it: `expo start`, `jest --watch`, a browser renderer.
+- Processes grouped by git repo or worktree.
+- Quit or force quit from the list. Every quit asks for confirmation inline.
+- `⌥M` from any app opens process search.
+
+**Dev panel**
+- Listening ports, the project that owns each one, and a Stop button.
+- Booted iOS simulators and Android emulators, their memory, and a Shut down button.
+- Orphaned dev processes: a `node` whose folder was deleted, or one that has run for hours with no parent and no port.
+
+**Cleanup** ([how it stays safe](#cleanup-safely))
+- Xcode and iOS: DerivedData, old DeviceSupport, unavailable and unused simulators, archives, previews.
+- Android: AVDs, unused system images, old Gradle versions.
+- Package managers: npm, pnpm (`store prune`), Yarn, Bun, CocoaPods, Homebrew (`brew cleanup`), pip, Cargo, Metro and Jest caches.
+- Stale projects: `node_modules`, `Pods`, `build`, `.next`, `.expo` and `.turbo` in repos with no commit for 30 days.
+- Caches of closed apps, logs, and large old downloads.
+
+**Health**
+- A keep-awake toggle (caffeinate), and the apps that prevent sleep.
+- Bluetooth battery levels for AirPods, keyboard and mouse.
+- Battery cycles and health, SSD SMART status, thermal state.
+
+**Make it yours**
+- Three view modes: Compact, Standard, and Full, which adds per-core load and a memory breakdown.
+- Four text sizes. The whole layout scales with the text and keeps its proportions.
+- Six themes: Graphite, Midnight, OLED, Moss, Light, Automatic.
+- English, Português (Brasil) and Español. DevMon follows your Mac's language, and you can change it from the gear menu.
+
+<p align="center">
+  <img src="docs/screenshots/popover-compact.png" width="300" alt="Compact view in the Light theme">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/popover-full.png" width="300" alt="Full view with per-core load and memory breakdown">
+</p>
+
+## Install
+
+### Homebrew
+
+```bash
+brew tap marcusviniciusf/devmon https://github.com/marcusviniciusf/devmon
+brew install --cask devmon
+```
+
+`brew upgrade` picks up new releases. The cask clears the quarantine flag, so the first launch isn't blocked.
+
+### Disk image
+
+1. Download `DevMon.dmg` from the [latest release](../../releases/latest).
+2. Open it and drag **DevMon** to **Applications**.
+3. The app is not notarized, so macOS blocks it the first time you open it. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You can also clear the quarantine flag from Terminal:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/DevMon.app
+   ```
+
+Releases are built for Apple silicon. On an Intel Mac, [build from source](#build-from-source).
+
+On macOS 26 and later, if the icon doesn't appear, allow DevMon in **System Settings → Menu Bar**.
+
+### Build from source
+
+You need Xcode 16 or later, or a Swift 6 toolchain. DevMon has no dependencies.
+
+```bash
+git clone https://github.com/marcusviniciusf/devmon.git
+cd devmon
+./build.sh --install
+open ~/Applications/DevMon.app
+```
+
+`./build.sh --install` builds `DevMon.app` and copies it to `~/Applications`.
+
+## Usage
+
+| To | Do this |
+|---|---|
+| Open DevMon | Click `CPU 34%  MEM 86%` in the menu bar |
+| Find and quit a process | Press `⌥M` from any app |
+| See the processes behind a row | Click the row |
+| Quit a process | Hover the row, click ×, then **Quit** (graceful) or **Force** |
+| Clean up | Gear menu → **Open cleanup…**, or click the **cleanup** tile |
+| Change view mode, text size, theme or language | Gear menu |
+| Open DevMon at login | Gear menu |
+| Share a snapshot | **Copy diagnostics** copies plain English text, ready to paste |
+
+## Cleanup, safely
+
+The cleanup window lists everything it finds. You decide what goes.
+
+- **Nothing is deleted outright.** Items go to the Trash, and the space comes back when you empty it. The window offers that as a separate step with its own confirmation.
+- **Only safe items come pre-selected.** Safe means the item is rebuilt automatically, like DerivedData or a package cache. Some items hold data or take a long time to download again: AVDs, archives, Gradle dependencies, Playwright browsers, downloads. Those are marked *review* and never pre-selected.
+- **Things in use are protected.** Caches of open apps, running emulators, and repos with a running process are flagged and left unselected.
+- **Tools clean themselves where they can.** pnpm, Homebrew and simulators are cleaned with their own commands: `pnpm store prune`, `brew cleanup` and `simctl delete`.
+- **Stale means stale.** A repo's build artifacts are pre-selected only after 30 days without a commit or checkout.
+- **You can opt out.** Right-click an item and choose *Never suggest this item*.
+
+To see what the scan would find without changing anything:
+
+```bash
+/Applications/DevMon.app/Contents/MacOS/DevMon --scan-report
+```
+
+## Privacy
+
+- **No network.** DevMon makes no network requests. It has no telemetry, no accounts and no analytics.
+- **No sudo, no helper, no kernel extension.** Everything runs as your user.
+- **No Accessibility permission.** The `⌥M` hotkey uses the Carbon hotkey API.
+- **Permissions DevMon can ask for:**
+  - **Menu Bar** (macOS 26 and later), to show the icon.
+  - **Automation → Finder**, only when you click **Empty Trash**.
+  - **Login Items**, only if you turn on **Open at login**.
+
+## How it works
+
+DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. It reads everything from public macOS interfaces.
+
+| Data | Source |
+|---|---|
+| CPU and per-core load | `host_processor_info` |
+| Memory, pressure, swap | `host_statistics64`, `kern.memorystatus_vm_pressure_level`, `vm.swapusage` |
+| GPU | IOKit `IOAccelerator` performance statistics |
+| Processes: memory, CPU time, working directory | `libproc` (`proc_listpids`, `proc_pid_rusage`, `proc_pidinfo`) |
+| Command lines | `sysctl KERN_PROCARGS2` |
+| Ports | `lsof -iTCP -sTCP:LISTEN` |
+| Simulators | `xcrun simctl` |
+| Energy | `top -stats power` |
+| Sleep blockers | `pmset -g assertions` |
+| Battery | IOKit `AppleSmartBattery`, IOPowerSources |
+| Bluetooth | `system_profiler SPBluetoothDataType` |
+| SSD | `diskutil info` (SMART status) |
+
+**Cost:** DevMon uses about 0.5% CPU and 17 MB while closed, and about 14% CPU and 31 MB with the popover open. It samples less often while closed:
+
+| What | Closed | Open |
+|---|---|---|
+| System metrics | every 5 s | every 2 s |
+| Processes | every 15 s | every 4 s |
+| Ports and emulators (`lsof`) | every 60 s | every 10 s |
+| Bluetooth, SSD | every 5 min | every 5 min |
+| Cleanup scan | at launch, then every 2 h | when the cleanup window opens |
+
+## Development
+
+```bash
+swift build          # debug build
+./build.sh           # release build: build/DevMon.app
+./build.sh --zip --dmg   # release build plus build/DevMon.zip and build/DevMon.dmg
+open build/DevMon.app --args --demo --open   # demo data, for screenshots
+```
+
+| Path | What it holds |
+|---|---|
+| `Sources/DevMon/App.swift` | Menu bar item, popover, `⌥M` hotkey |
+| `Sources/DevMon/Store.swift` | State, sampling cadence, alerts, actions |
+| `Sources/DevMon/Metrics/` | System and process samplers |
+| `Sources/DevMon/Dev/` | Ports, emulators, orphans, health, cleanup scanner |
+| `Sources/DevMon/UI/` | Popover, cleanup window, components, themes |
+| `Sources/DevMon/L10n.swift` | `L("…")` lookup and the language override |
+| `scripts/localizations.py` | Translations (the source of truth) |
+| `Support/` | `Info.plist` and the generated `.lproj` tables |
+
+**Adding UI text:**
+1. Write the text in English and wrap it: `L("Your text")`.
+2. Add its translations to `scripts/localizations.py`.
+3. Run `python3 scripts/localizations.py`. It regenerates the `.lproj` tables and fails on missing keys or mismatched `%@` and `%ld` specifiers.
+
+**Launch flags:**
+- `--demo` shows made-up data. It stops sampling and disables every action.
+- `--open` opens the popover at launch.
+- `--cleanup` opens the cleanup window at launch.
+- `--scan-report` prints the cleanup scan and exits.
+
+You can also force any setting for a single run, for example `-language es -density full -textSize large -theme oled`.
+
+**Releases:** push a tag such as `v0.1.0`. The release workflow does three things:
+1. Builds the app.
+2. Attaches `DevMon.dmg` and `DevMon.zip` to a GitHub release.
+3. Updates `Casks/devmon.rb` with the new version and checksum.
+
+## Contributing
+
+Issues and pull requests are welcome. Keep DevMon native, dependency-free and cheap to run. If your change adds sampling, say how often it runs and what it costs.
+
+## License
+
+[MIT](LICENSE)

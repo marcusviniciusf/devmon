@@ -1,0 +1,2 @@
+/* English falls back to the key itself; only symbolic keys need an entry. */
+"HOW_IT_WORKS" = "Nothing is deleted outright: everything goes to the Trash, and the space only comes back when you empty it. pnpm, Homebrew and simulators use the tool's own cleanup command. Items of open apps, running emulators and repos with a running process are never pre-selected. Projects are pre-selected only after 30 days without a commit or checkout. Right-click an item to never suggest it again.";
