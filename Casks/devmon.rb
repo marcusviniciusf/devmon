@@ -3,7 +3,7 @@
 #   brew install --cask devmon
 cask "devmon" do
   version "0.1.0"
-  sha256 :no_check
+  sha256 "45d55b53ead2ea92509e00d135e29f383bb610ad3c2a907d8bd517ed3d126a38"
 
   url "https://github.com/marcusviniciusf/devmon/releases/download/v#{version}/DevMon.zip"
   name "DevMon"
