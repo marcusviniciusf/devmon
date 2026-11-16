@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="DevMon app icon">
+</p>
+
 # DevMon
 
 **Your Mac's vitals, and the mess your dev tools leave behind, one click away in the menu bar.**
@@ -194,7 +198,7 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 | `Sources/DevMon/UI/` | Popover, cleanup window, components, themes |
 | `Sources/DevMon/L10n.swift` | `L("…")` lookup and the language override |
 | `scripts/localizations.py` | Translations (the source of truth) |
-| `Support/` | `Info.plist` and the generated `.lproj` tables |
+| `Support/` | `Info.plist`, the app icon (`AppIcon.svg`, generated `AppIcon.icns`) and the generated `.lproj` tables |
 
 **Adding UI text:**
 1. Write the text in English and wrap it: `L("Your text")`.

@@ -14,6 +14,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DevMon"
 cp Support/Info.plist "$APP/Contents/Info.plist"
+cp Support/AppIcon.icns "$APP/Contents/Resources/"
 # UI strings: en, pt-BR, es. The app follows the Mac's language unless overridden in its menu.
 cp -R Support/Localization/*.lproj "$APP/Contents/Resources/"
 
