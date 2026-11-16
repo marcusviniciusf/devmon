@@ -7,6 +7,19 @@ import Carbon.HIToolbox
 enum DevMonMain {
     static func main() {
         // `DevMon --scan-report` prints what the cleanup scan finds and exits; nothing is changed.
+        // `DevMon --ports-report` prints the port groups the panel would show, from one real `lsof`, and exits.
+        if CommandLine.arguments.contains("--ports-report") {
+            let ports = DevSampler.ports()
+            let sampler = ProcessSampler()
+            let procs = sampler.sample()
+            let projects = sampler.groupByProject(procs, ports: ports)
+            let scripts = DevSampler.scripts(for: ports, cwds: Dictionary(procs.map { ($0.pid, $0.cwd) }, uniquingKeysWith: { a, _ in a }))
+            for g in DevSampler.groups(ports: ports, scripts: scripts, projects: projects) {
+                let binds = g.ports.map { ":\($0.port)@\($0.host)\($0.isExposed ? "!" : "")" }.joined(separator: " ")
+                print("\(g.isDev ? "dev   " : "system") pid \(g.pid)\t\(g.name)\t[\(g.project.isEmpty ? "-" : g.project)]\t×\(g.ports.count)\t\(binds)")
+            }
+            exit(0)
+        }
         if CommandLine.arguments.contains("--scan-report") {
             for i in Cleaner.scan(Cleaner.Context()) {
                 let mark = i.preselect && i.inUse == nil ? "[x]" : "[ ]"

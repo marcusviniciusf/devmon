@@ -9,6 +9,7 @@
 "%@ quit." = "%@ cerrado.";
 "%@ uses %@." = "%@ usa %@.";
 "%@ · up %@" = "%@ · activo hace %@";
+"%@, %ld ports" = "%@, %ld puertos";
 "%ld cycles" = "%ld ciclos";
 "%ld days ago" = "hace %ld días";
 "%ld folders · keeps the newest version" = "%ld carpetas · conserva la versión más reciente";
@@ -56,6 +57,7 @@
 "Emulators and images hold emulator data. Review first." = "Los emuladores e imágenes guardan datos del emulador. Revisa antes.";
 "Energy" = "Energía";
 "Energy impact as measured by macOS." = "Impacto energético medido por macOS.";
+"Exposed to the network" = "Expuesto a la red";
 "Extra large" = "Extra grande";
 "Failed" = "Falló";
 "Failed: %@" = "Falló: %@";
@@ -75,6 +77,7 @@
 "Large downloads" = "Descargas grandes";
 "Large files and old installers. Never pre-selected." = "Archivos grandes e instaladores antiguos. Nunca vienen marcados.";
 "Light" = "Claro";
+"Listening on all network interfaces, so other devices on your network can reach it" = "Escuchando en todas las interfaces de red: otros dispositivos de tu red pueden acceder";
 "Logs" = "Logs";
 "Looking for what can be cleaned…" = "Buscando qué se puede limpiar…";
 "Mac is heating up" = "El Mac se está calentando";
@@ -87,6 +90,7 @@
 "Moss" = "Musgo";
 "Most memory" = "Más memoria";
 "Never suggest this item" = "No volver a sugerir este elemento";
+"No dev ports listening" = "Ningún puerto de desarrollo en escucha";
 "No listening ports" = "Ningún puerto en escucha";
 "No orphan processes" = "Ningún proceso huérfano";
 "No process found" = "No se encontró ningún proceso";
@@ -122,6 +126,7 @@
 "Rescan" = "Volver a escanear";
 "Search processes (⌥M)" = "Buscar proceso (⌥M)";
 "Show all (+%ld)" = "Mostrar todos (+%ld)";
+"Show each port" = "Ver cada puerto";
 "Show each process" = "Ver cada proceso";
 "Show in Finder" = "Mostrar en Finder";
 "Show less" = "Mostrar menos";
@@ -136,6 +141,7 @@
 "Swap %@. %@ uses %@." = "Swap %@. %@ usa %@.";
 "Swap %@. Emulator %@ uses %@." = "Swap %@. El emulador %@ usa %@.";
 "System" = "Sistema";
+"System and apps · %ld" = "Sistema y apps · %ld";
 "Text size" = "Tamaño del texto";
 "Theme" = "Tema";
 "Tool cleanup ran on %@ of caches." = "La limpieza de las herramientas se ejecutó sobre %@ de cachés.";
@@ -153,6 +159,7 @@
 "case" = "estuche";
 "charging" = "cargando";
 "cleanup" = "limpieza";
+"collapsed" = "contraído";
 "downloaded %@" = "descargado %@";
 "downloaded Python packages" = "paquetes de Python descargados";
 "downloaded crates" = "crates descargados";
@@ -160,6 +167,7 @@
 "downloads and old versions (brew cleanup)" = "descargas y versiones antiguas (brew cleanup)";
 "dyld and shaders, rebuilt on launch" = "dyld y shaders, se recrean al abrir";
 "emulators" = "emuladores";
+"expanded" = "expandido";
 "failing" = "fallando";
 "folder deleted · %@ ago" = "carpeta borrada · hace %@";
 "free" = "libre";
@@ -200,4 +208,5 @@
 "· hot" = "· caliente";
 "· thermal ok" = "· térmico ok";
 "· warm" = "· templado";
+"×%ld ports" = "×%ld puertos";
 "⌥M search and quit" = "⌥M busca y cierra";

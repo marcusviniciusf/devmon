@@ -13,7 +13,8 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
             ]
-        )
+        ),
+        .testTarget(name: "DevMonTests", dependencies: ["DevMon"], path: "Tests/DevMonTests"),
     ],
     swiftLanguageModes: [.v5]
 )

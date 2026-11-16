@@ -29,6 +29,7 @@ final class Store: ObservableObject {
     @Published var apps: [AppRow] = []
     @Published var projects: [ProjectGroup] = []
     @Published var ports: [PortInfo] = []
+    @Published var portGroups: [PortGroup] = []
     @Published var emulators: [Emulator] = []
     @Published var orphans: [Orphan] = []
     @Published var cleanItems: [CleanItem] = []
@@ -51,6 +52,7 @@ final class Store: ObservableObject {
     private var slowTimer: Timer?
     private var verySlowTimer: Timer?
     var procs: [ProcInfo] = []
+    var portScripts: [pid_t: ScriptInfo] = [:]
     private var caffeinateProcess: Process?
     /// Shell-based readers wait on child processes; keep them off the fast queue so the rings never stall.
     private let slowQueue = DispatchQueue(label: "devmon.slow", qos: .utility)
@@ -113,6 +115,7 @@ final class Store: ObservableObject {
                 self.procs = procs
                 self.apps = apps.map { var a = $0; a.energy = energy[a.name]; return a }
                 self.projects = groups
+                self.rebuildPortGroups()
                 self.recomputeInsight()
             }
         }
@@ -123,16 +126,15 @@ final class Store: ObservableObject {
         let procs = self.procs
         slowQueue.async {
             let ports = DevSampler.ports()
+            let scripts = DevSampler.scripts(for: ports, cwds: Dictionary(procs.map { ($0.pid, $0.cwd) }, uniquingKeysWith: { a, _ in a }))
             let emus = DevSampler.emulators(procs: procs)
             let orphans = DevSampler.orphans(procs: procs, ports: ports)
             let blockers = HealthSampler.sleepBlockers()
             let battery = HealthSampler.battery()
             DispatchQueue.main.async {
-                self.ports = ports.map { p in
-                    var p = p
-                    p.project = self.projects.first { $0.procs.contains { $0.pid == p.pid } }?.name ?? ""
-                    return p
-                }
+                self.ports = ports
+                self.portScripts = scripts
+                self.rebuildPortGroups()
                 self.emulators = emus
                 self.orphans = orphans
                 self.health.sleepBlockers = blockers.filter { $0 != "caffeinate" || !self.caffeinated }
@@ -140,6 +142,11 @@ final class Store: ObservableObject {
                 self.recomputeInsight()
             }
         }
+    }
+
+    /// In-memory only: the same `lsof` output, regrouped whenever ports or projects change.
+    func rebuildPortGroups() {
+        portGroups = DevSampler.groups(ports: ports, scripts: portScripts, projects: projects)
     }
 
     func tickVerySlow() {

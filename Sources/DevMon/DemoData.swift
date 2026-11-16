@@ -44,6 +44,7 @@ extension Store {
             proc(4201, "node", mobile, 1.4, 12), proc(4202, "node", mobile, 0.6, 3),
             proc(4203, "node", web, 0.9, 6), proc(4204, "node", web, 0.3, 1),
             proc(4205, "node", api, 0.4, 2), proc(4206, "node", "/Users/demo/code/old-prototype", 0.2, 0),
+            proc(4207, "node", web, 0.1, 0),
             proc(4301, "Xcode", "/", 1.9, 4),
         ]
         procs = demoProcs
@@ -63,15 +64,28 @@ extension Store {
             ProjectGroup(root: web, name: "acme-web", isWorktree: false, procs: demoProcs.filter { $0.cwd == web }, ports: [3000]),
             ProjectGroup(root: api, name: "api-server", isWorktree: true, procs: demoProcs.filter { $0.cwd == api }, ports: [4000]),
         ]
+        // A dev server, a global daemon whose cwd happens to sit in a repo, and a multi-port app, to exercise grouping.
+        func listener(_ port: Int, _ pid: pid_t, _ command: String, host: String = "127.0.0.1") -> PortInfo {
+            PortInfo(port: port, pid: pid, command: command, host: host, isExposed: !DevSampler.isLoopback(host))
+        }
         ports = [
-            PortInfo(port: 3000, pid: 4203, command: "node", project: "acme-web"),
-            PortInfo(port: 4000, pid: 4205, command: "node", project: "api-server"),
-            PortInfo(port: 8081, pid: 4201, command: "node", project: "acme-mobile"),
-            PortInfo(port: 5554, pid: 4101, command: L("Android Emulator"), project: "acme-mobile"),
-            PortInfo(port: 5432, pid: 6001, command: "postgres"),
-            PortInfo(port: 6379, pid: 6002, command: "redis-server"),
-            PortInfo(port: 9000, pid: 6003, command: "php-fpm"),
+            listener(3000, 4203, "node"),
+            listener(4000, 4205, "node", host: "*"),
+            listener(8081, 4201, "node"),
+            listener(8097, 4207, "node", host: "*"),
+            listener(5554, 4101, "qemu-system-aarch64"),
+            listener(5037, 4101, "adb"),
+            listener(5432, 6001, "postgres"),
+            listener(6379, 6002, "redis-server"),
+            listener(5000, 6020, "ControlCenter", host: "*"),
+            listener(7000, 6020, "ControlCenter", host: "*"),
+            listener(49205, 6021, "rapportd", host: "*"),
+        ] + [50917, 52015, 52022, 52029, 52036].map { listener($0, 6010, "Acme Browser") }
+        portScripts = [
+            4203: ScriptInfo(name: "vite", path: web + "/node_modules/vite/bin/vite.js"),
+            4207: ScriptInfo(name: "acme-devtools", path: "/Users/demo/.nvm/lib/node_modules/acme-devtools/dist/daemon.js"),
         ]
+        rebuildPortGroups()
         emulators = [
             Emulator(kind: .android, name: "Pixel 9", identifier: "4101", rss: 6.2 * gb),
             Emulator(kind: .ios, name: "iPhone 17 Pro · 26.3", identifier: "demo-udid", rss: 1.2 * gb),

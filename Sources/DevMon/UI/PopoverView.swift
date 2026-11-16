@@ -57,13 +57,13 @@ struct PopoverView: View {
                         case .standard:
                             ringsCard
                             processesCard
-                            devCard
+                            devCard.id("dev")
                             healthCard
                         case .full:
                             ringsCard
                             detailCard
                             processesCard
-                            devCard
+                            devCard.id("dev")
                             healthCard
                         }
                     }
@@ -210,12 +210,21 @@ struct PopoverView: View {
     private func fitted<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         let screen = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
         let limit = max(240, screen - 150 * zoom)   // header, footer, padding and the popover arrow
-        return ScrollView(.vertical) {
-            content().background(GeometryReader { g in Color.clear.preference(key: HeightKey.self, value: g.size.height) })
+        let inner = content()
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                inner.background(GeometryReader { g in Color.clear.preference(key: HeightKey.self, value: g.size.height) })
+            }
+            .scrollIndicators(contentHeight > limit ? .automatic : .never)
+            .frame(height: min(max(contentHeight, 1), limit))
+            .onPreferenceChange(HeightKey.self) { contentHeight = $0 }
+            // Screenshot hook: `-scrollTo dev` scrolls the dev panel into view on launch.
+            .onAppear {
+                if let id = UserDefaults.standard.string(forKey: "scrollTo") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(id, anchor: .top) }
+                }
+            }
         }
-        .scrollIndicators(contentHeight > limit ? .automatic : .never)
-        .frame(height: min(max(contentHeight, 1), limit))
-        .onPreferenceChange(HeightKey.self) { contentHeight = $0 }
     }
 
     // MARK: Compact
@@ -474,7 +483,7 @@ struct PopoverView: View {
     private var devCard: some View {
         Card(padding: 8) {
             HStack(spacing: 4 * zoom) {
-                devTile(.ports, "\(store.ports.count)", L("ports"))
+                devTile(.ports, "\(store.portGroups.filter(\.isDev).reduce(0) { $0 + $1.ports.count })", L("ports"))
                 devTile(.emulators, "\(store.emulators.count)", L("emulators"))
                 devTile(.orphans, "\(store.orphans.count)", L("orphans"), warn: !store.orphans.isEmpty)
                 devTile(.cleanup, store.cleanScanning && store.cleanItems.isEmpty ? "…" :
@@ -518,23 +527,116 @@ struct PopoverView: View {
         }
     }
 
+    /// One row per process. Dev listeners first; everything else folds into "System and apps".
     @ViewBuilder private var portsList: some View {
-        // Ports owned by a project first; system/app ports after.
-        let sorted = store.ports.sorted { ($0.project.isEmpty ? 1 : 0, $0.port) < ($1.project.isEmpty ? 1 : 0, $1.port) }
-        if sorted.isEmpty { empty(L("No listening ports")) }
-        ForEach(sorted.prefix(showAllPorts ? 30 : 5)) { p in
-            devRow(":\(p.port)", p.project.isEmpty ? p.command : "\(p.command) · \(p.project)") {
-                ConfirmPill(label: L("Stop")) { store.terminate(pids: [p.pid], force: false) }
+        let dev = store.portGroups.filter(\.isDev)
+        let other = store.portGroups.filter { !$0.isDev }
+        if store.portGroups.isEmpty { empty(L("No listening ports")) }
+        else if dev.isEmpty { empty(L("No dev ports listening")) }
+        ForEach(dev.prefix(showAllPorts ? 30 : 5)) { portRow($0) }
+        if dev.count > 5 {
+            Divider().overlay(t.line)
+            Button(showAllPorts ? L("Show less") : L("Show all (+%ld)", dev.count - 5)) { showAllPorts.toggle() }
+                .buttonStyle(.plain).foregroundStyle(t.accent).font(.system(size: 11 * zoom)).padding(.top, 5 * zoom)
+        }
+        if !other.isEmpty {
+            Divider().overlay(t.line)
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { showSystemPorts.toggle() }
+            } label: {
+                HStack(spacing: 6 * zoom) {
+                    chevron(open: showSystemPorts)
+                    Text(L("System and apps · %ld", other.count))
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(t.muted).font(.system(size: 11 * zoom))
+            .padding(.vertical, 5 * zoom)
+            .accessibilityValue(showSystemPorts ? L("expanded") : L("collapsed"))
+            if showSystemPorts { ForEach(other) { portRow($0) } }
+        }
+    }
+
+    private func chevron(open: Bool) -> some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 8 * zoom, weight: .bold)).foregroundStyle(t.muted)
+            .rotationEffect(.degrees(open ? 90 : 0))
+            .frame(width: 8 * zoom)
+    }
+
+    private var exposureIcon: some View {
+        Image(systemName: "exclamationmark.triangle")
+            .font(.system(size: 10 * zoom)).foregroundStyle(t.warn)
+            .help(L("Listening on all network interfaces, so other devices on your network can reach it"))
+            .accessibilityLabel(L("Exposed to the network"))
+    }
+
+    /// One process: `:3000  node · app` for a single port, or `› OpenCode  ×10 ports` that expands to every port.
+    private func portRow(_ g: PortGroup) -> some View {
+        let open = expandedPorts.contains(g.pid)
+        return VStack(spacing: 0) {
+            Divider().overlay(t.line)
+            HStack(spacing: 6 * zoom) {
+                if g.ports.count > 1 {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            if open { expandedPorts.remove(g.pid) } else { expandedPorts.insert(g.pid) }
+                        }
+                    } label: {
+                        HStack(spacing: 6 * zoom) {
+                            chevron(open: open)
+                            Text(g.name).lineLimit(1).truncationMode(.middle)
+                            if !g.project.isEmpty {
+                                Text(g.project).foregroundStyle(t.muted).lineLimit(1).truncationMode(.middle)
+                            }
+                            Text(L("×%ld ports", g.ports.count))
+                                .font(.system(size: 10 * zoom)).foregroundStyle(t.muted)
+                                .padding(.horizontal, 5 * zoom).padding(.vertical, 1 * zoom)
+                                .background(t.line, in: RoundedRectangle(cornerRadius: 4 * zoom))
+                                .fixedSize().layoutPriority(1)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(L("Show each port"))
+                    .accessibilityLabel(L("%@, %ld ports", g.name, g.ports.count))
+                    .accessibilityValue(open ? L("expanded") : L("collapsed"))
+                } else {
+                    Text(verbatim: ":\(g.ports[0].port)").font(.system(size: 12 * zoom, design: .monospaced)).lineLimit(1)
+                    Text(g.project.isEmpty ? g.name : "\(g.name) · \(g.project)")
+                        .foregroundStyle(t.muted).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 4 * zoom)
+                if g.isExposed { exposureIcon }
+                ConfirmPill(label: L("Stop")) { store.terminate(pids: [g.pid], force: false) }
+            }
+            .padding(.vertical, 5 * zoom)
+            if open && g.ports.count > 1 {
+                VStack(spacing: 0) {
+                    ForEach(g.ports) { p in
+                        HStack(spacing: 6 * zoom) {
+                            Text(verbatim: ":\(p.port)").font(.system(size: 11 * zoom, design: .monospaced)).lineLimit(1)
+                            Text(p.host).font(.system(size: 10 * zoom)).foregroundStyle(t.muted).lineLimit(1)
+                            Spacer(minLength: 4 * zoom)
+                            if p.isExposed { exposureIcon }
+                        }
+                        .padding(.vertical, 2 * zoom)
+                    }
+                }
+                .padding(.leading, 14 * zoom).padding(.bottom, 4 * zoom)
+                .overlay(alignment: .leading) { Rectangle().fill(t.line).frame(width: 1).padding(.leading, 4 * zoom) }
             }
         }
-        if sorted.count > 5 {
-            Divider().overlay(t.line)
-            Button(showAllPorts ? L("Show less") : L("Show all (+%ld)", sorted.count - 5)) { showAllPorts.toggle() }
-                .buttonStyle(.plain).foregroundStyle(t.accent).font(.system(size: 11 * zoom)).padding(.top, 5 * zoom)
+        // Screenshot hook: `-expandPort <name>` opens that group on launch.
+        .onAppear {
+            if UserDefaults.standard.string(forKey: "expandPort") == g.name { expandedPorts.insert(g.pid) }
         }
     }
 
     @State private var showAllPorts = false
+    @State private var showSystemPorts = UserDefaults.standard.bool(forKey: "showSystemPorts")
+    @State private var expandedPorts: Set<pid_t> = []
 
     @ViewBuilder private var emulatorsList: some View {
         if store.emulators.isEmpty { empty(L("No simulator or emulator running")) }

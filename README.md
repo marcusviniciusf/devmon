@@ -37,7 +37,10 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - `⌥M` from any app opens process search.
 
 **Dev panel**
-- Listening ports, the project that owns each one, and a Stop button.
+- Listening ports, one row per process. An app with ten sockets shows as `OpenCode ×10 ports`, and a click lists each one. Stop ends the process, not one port.
+- Dev runtimes (`node`, `bun`, `python`, `java`, `adb`, `postgres`…) come first. Everything else folds into **System and apps**, which is collapsed by default.
+- A project label appears only when the process runs that project's own code. A global daemon that happens to run inside a repo gets its real name (for example `agent-react-devtools`), not the repo's.
+- A warning icon marks ports that other machines on your network can reach (bound to `*`, `0.0.0.0`, `::` or a LAN address). Loopback ports stay quiet.
 - Booted iOS simulators and Android emulators, their memory, and a Shut down button.
 - Orphaned dev processes: a `node` whose folder was deleted, or one that has run for hours with no parent and no port.
 
@@ -175,6 +178,7 @@ DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. I
 
 ```bash
 swift build          # debug build
+swift test           # port parsing, classification and grouping tests
 ./build.sh           # release build: build/DevMon.app
 ./build.sh --zip --dmg   # release build plus build/DevMon.zip and build/DevMon.dmg
 open build/DevMon.app --args --demo --open   # demo data, for screenshots
@@ -185,7 +189,8 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 | `Sources/DevMon/App.swift` | Menu bar item, popover, `⌥M` hotkey |
 | `Sources/DevMon/Store.swift` | State, sampling cadence, alerts, actions |
 | `Sources/DevMon/Metrics/` | System and process samplers |
-| `Sources/DevMon/Dev/` | Ports, emulators, orphans, health, cleanup scanner |
+| `Sources/DevMon/Dev/` | Ports (parsing, classification, grouping), emulators, orphans, health, cleanup scanner |
+| `Tests/DevMonTests/` | Unit tests for the port parser, classifier and grouping (`swift test`) |
 | `Sources/DevMon/UI/` | Popover, cleanup window, components, themes |
 | `Sources/DevMon/L10n.swift` | `L("…")` lookup and the language override |
 | `scripts/localizations.py` | Translations (the source of truth) |
@@ -201,8 +206,9 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 - `--open` opens the popover at launch.
 - `--cleanup` opens the cleanup window at launch.
 - `--scan-report` prints the cleanup scan and exits.
+- `--ports-report` prints the port groups from one real `lsof` and exits. Each line shows `dev` or `system`, the pid, the name, the project, the port count and every `:port@host`. A trailing `!` marks a port reachable from the network.
 
-You can also force any setting for a single run, for example `-language es -density full -textSize large -theme oled`.
+You can also force any setting for a single run, for example `-language es -density full -textSize large -theme oled`. For screenshots, `-expandPort <name>`, `-showSystemPorts YES` and `-scrollTo dev` open a port group, the System and apps section, and scroll to the dev panel.
 
 **Releases:** push a tag such as `v0.1.0`. The release workflow does three things:
 1. Builds the app.
