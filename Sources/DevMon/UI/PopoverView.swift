@@ -54,15 +54,18 @@ struct PopoverView: View {
                         case .compact:
                             compactMetrics
                             compactProcesses
+                            if showAgents { AgentsSummaryRow() }
                         case .standard:
                             ringsCard
                             processesCard
+                            if showAgents { AgentsCard().id("agents") }
                             devCard.id("dev")
                             healthCard
                         case .full:
                             ringsCard
                             detailCard
                             processesCard
+                            if showAgents { AgentsCard().id("agents") }
                             devCard.id("dev")
                             healthCard
                         }
@@ -87,6 +90,9 @@ struct PopoverView: View {
         .id(language)   // rebuild every string when the language changes
         .onChange(of: language) { _, _ in store.languageChanged() }
     }
+
+    /// The Agents card stays out of the way on Macs with no coding agents running.
+    private var showAgents: Bool { !store.agents.isEmpty || !store.leftovers.isEmpty }
 
     // MARK: Header
 

@@ -20,6 +20,23 @@ enum DevMonMain {
             }
             exit(0)
         }
+        // `DevMon --agents-report` prints the agent sessions and leftovers the Agents card would show, and exits.
+        if CommandLine.arguments.contains("--agents-report") {
+            let sampler = ProcessSampler()
+            _ = sampler.sample()
+            Thread.sleep(forTimeInterval: 1)   // CPU% needs two samples
+            let procs = sampler.sample()
+            let found = AgentCache().sample(procs: procs, ports: DevSampler.ports(), projects: sampler)
+            for s in found.sessions {
+                print("\(s.harness) pid \(s.pid)\t\(s.title ?? "-")\t[\(s.home)]\t\(s.model ?? "-")\thost \(s.host ?? "-")\t\(Format.bytes(s.rss)) \(Int(s.cpu))%\t\(s.pids.count) procs\tports \(s.ports)")
+                for w in s.work { print("  work  [\(w.project)]\t\(Format.bytes(w.rss))\t\(w.commands.joined(separator: ", "))") }
+                for m in s.mcps { print("  mcp   \(m.name)\t\(Format.bytes(m.rss))\t\(m.pids.count) procs") }
+            }
+            for l in found.leftovers {
+                print("leftover \(l.harness) [\(l.worktree)]\t\(l.name) ×\(l.count)\t\(Format.bytes(l.rss))\tsince \(Format.duration(Date().timeIntervalSince(l.oldest)))\tpids \(l.pids)")
+            }
+            exit(0)
+        }
         if CommandLine.arguments.contains("--scan-report") {
             for i in Cleaner.scan(Cleaner.Context()) {
                 let mark = i.preselect && i.inUse == nil ? "[x]" : "[ ]"

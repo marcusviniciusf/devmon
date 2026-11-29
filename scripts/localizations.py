@@ -21,6 +21,22 @@ HOW_ES = ("Nada se borra directamente: todo va a la Papelera, y el espacio solo 
 
 # key: (pt-BR, es)
 T = {
+"%@ ago": ("há %@", "hace %@"),
+"%ld left behind": ("%ld esquecidos", "%ld olvidados"),
+"%ld sessions": ("%ld sessões", "%ld sesiones"),
+"Agents": ("Agentes", "Agentes"),
+"Left behind by agents · %ld": ("Esquecidos por agentes · %ld", "Olvidados por agentes · %ld"),
+"MCP servers": ("Servidores MCP", "Servidores MCP"),
+"No agent sessions running": ("Nenhuma sessão de agente rodando", "Ninguna sesión de agente en marcha"),
+"Ports": ("Portas", "Puertos"),
+"Processes still running in an agent's worktree after the session that started them ended.": ("Processos ainda rodando no worktree de um agente depois que a sessão que os iniciou terminou.", "Procesos que siguen en el worktree de un agente después de que terminó la sesión que los inició."),
+"Show what this session runs": ("Mostrar o que esta sessão roda", "Mostrar lo que ejecuta esta sesión"),
+"Stop this %@ session (%ld processes)?": ("Parar esta sessão do %@ (%ld processos)?", "¿Detener esta sesión de %@ (%ld procesos)?"),
+"The session loses this server's tools until it restarts it.": ("A sessão perde as ferramentas deste servidor até reiniciá-lo.", "La sesión pierde las herramientas de este servidor hasta que lo reinicie."),
+"Working in": ("Trabalhando em", "Trabajando en"),
+"no saved history": ("sem histórico salvo", "sin historial guardado"),
+"pids %@": ("pids %@", "pids %@"),
+"pids %@ · %ld%% CPU": ("pids %@ · %ld%% CPU", "pids %@ · %ld%% CPU"),
 "%@ (downloaded updates)": ("%@ (atualizações baixadas)", "%@ (actualizaciones descargadas)"),
 "%@ found · %@ free on disk": ("%@ encontrados · %@ livres no disco", "%@ encontrados · %@ libres en el disco"),
 "%@ free": ("%@ livres", "%@ libres"),

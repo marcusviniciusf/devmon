@@ -90,6 +90,28 @@ extension Store {
             Emulator(kind: .android, name: "Pixel 9", identifier: "4101", rss: 6.2 * gb),
             Emulator(kind: .ios, name: "iPhone 17 Pro · 26.3", identifier: "demo-udid", rss: 1.2 * gb),
         ]
+        let mb = 1_048_576.0
+        agents = [
+            AgentSession(pid: 7001, harness: "Claude Code", title: "Checkout retries", model: "opus-5-5", host: "Terminal",
+                         home: "acme-web", homePath: web, sessionID: "demo", ephemeral: false,
+                         startTime: now.addingTimeInterval(-5400),
+                         work: [AgentWork(project: "acme-web", commands: ["vitest", "tsc"], pids: [7004, 7005], rss: 640 * mb, cpu: 35),
+                                AgentWork(project: "api-server", commands: ["jest"], pids: [7006], rss: 310 * mb, cpu: 12)],
+                         mcps: [AgentChild(pid: 7002, name: "github", pids: [7002], rss: 120 * mb, cpu: 0),
+                                AgentChild(pid: 7003, name: "context7-mcp", pids: [7003], rss: 90 * mb, cpu: 0)],
+                         pids: Array(7001...7006), ports: [5173], rss: 1_580 * mb, cpu: 51),
+            AgentSession(pid: 7101, harness: "Codex", title: nil, model: "gpt-5", host: "Cursor",
+                         home: "acme-mobile", homePath: mobile, sessionID: nil, ephemeral: false,
+                         startTime: now.addingTimeInterval(-1500),
+                         work: [AgentWork(project: "acme-mobile", commands: ["expo"], pids: [7102], rss: 420 * mb, cpu: 8)],
+                         mcps: [], pids: [7101, 7102], ports: [8082], rss: 610 * mb, cpu: 9),
+        ]
+        leftovers = [
+            AgentLeftover(name: "jest-worker", worktree: "fix-login-timeout", harness: "OpenCode", pids: [7201, 7202],
+                          rss: 376 * mb, oldest: now.addingTimeInterval(-4 * 86_400), count: 1),
+            AgentLeftover(name: "upload-symbols", worktree: "crash-symbols", harness: "Claude Code", pids: [7301, 7302, 7303],
+                          rss: 29 * mb, oldest: now.addingTimeInterval(-3 * 86_400), count: 3),
+        ]
         orphans = [Orphan(proc: demoProcs[6], reason: L("folder deleted · %@ ago", Format.duration(3 * 86_400)))]
 
         var h = HealthSnapshot()

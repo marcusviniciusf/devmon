@@ -135,6 +135,12 @@ final class ProcessSampler {
         return groups.values.sorted { $0.rss > $1.rss }
     }
 
+    /// Repo or worktree name for a directory, for labeling what an agent works on.
+    func projectName(for dir: String) -> String? {
+        guard dir.hasPrefix(NSHomeDirectory() + "/") else { return nil }
+        return projectRoot(for: dir).map { ($0.root as NSString).lastPathComponent }
+    }
+
     private func projectRoot(for dir: String) -> (root: String, isWorktree: Bool)? {
         if let cached = rootCache[dir] { return cached }
         let fm = FileManager.default
@@ -160,6 +166,14 @@ final class ProcessSampler {
         var buf = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
         let r = proc_pidpath(pid, &buf, UInt32(buf.count))
         return r > 0 ? String(cString: buf) : ""
+    }
+
+    /// Parent and path of any process, including root-owned ones (`login`) that the user-only sample skips.
+    static func parent(_ pid: pid_t) -> (ppid: pid_t, path: String)? {
+        var bsd = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, size) == size else { return nil }
+        return (pid_t(bsd.pbi_ppid), path(pid))
     }
 
     static func cwd(_ pid: pid_t) -> String {

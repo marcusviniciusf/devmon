@@ -25,6 +25,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 
 - **Activity Monitor tells you what, not why.** DevMon names the culprit, for example *"Swap 5.6 GB. Emulator Pixel 9 uses 6.2 GB"*, and offers a button to shut it down.
 - **Dev work is grouped by project, not by binary.** Twenty-six `node` processes become `acme-web`, `api-server` and the worktree you forgot about.
+- **Coding agents spawn a lot and clean up little.** DevMon shows each Claude Code, Codex or OpenCode session, the projects its commands run in, its MCP servers, and what it all costs. It also finds what a finished session left running in its worktree.
 - **Dev tools hoard disk.** DerivedData, simulators, AVDs, Gradle caches, and the `node_modules` of projects you haven't touched in months. DevMon finds them and cleans them safely.
 
 ## Features
@@ -39,6 +40,14 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Processes grouped by git repo or worktree.
 - Quit or force quit from the list. Every quit asks for confirmation inline.
 - `⌥M` from any app opens process search.
+
+**Agents**
+- One row per coding-agent session: Claude Code, Codex, OpenCode, Cursor Agent, Gemini CLI, Aider. Each row shows the session's name, model, the app that started it (T3 Code, Terminal, Cursor), how long it has run, and the memory of its whole process tree.
+- The project line shows where the session opened and where its commands run now, for example `veho → devmon`. A session opened in one folder often works in another repo.
+- Expand a session to see its commands grouped by project, its MCP servers with their memory, and its ports. Stop the whole session, or one MCP server.
+- **Left behind by agents:** parentless processes still running in an agent worktree (`.claude/worktrees`, OpenCode, Cursor, Codex, T3). For example, a `jest-worker` holding 375 MB for 5 days after its session ended.
+- Claude Code session names come from its own history in `~/.claude/projects`. DevMon reads only the bytes added since the last check.
+- The card appears only while an agent is running or left something behind. Compact mode shows a one-line summary.
 
 **Dev panel**
 - Listening ports, one row per process. An app with ten sockets shows as `OpenCode ×10 ports`, and a click lists each one. Stop ends the process, not one port.
@@ -161,6 +170,7 @@ DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. I
 | Processes: memory, CPU time, working directory | `libproc` (`proc_listpids`, `proc_pid_rusage`, `proc_pidinfo`) |
 | Command lines | `sysctl KERN_PROCARGS2` |
 | Ports | `lsof -iTCP -sTCP:LISTEN` |
+| Agent sessions | The process sample above (parent, command line, working directory), plus session names from `~/.claude/projects/*.jsonl` |
 | Simulators | `xcrun simctl` |
 | Energy | `top -stats power` |
 | Sleep blockers | `pmset -g assertions` |
@@ -182,7 +192,7 @@ DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. I
 
 ```bash
 swift build          # debug build
-swift test           # port parsing, classification and grouping tests
+swift test           # port and agent detection tests
 ./build.sh           # release build: build/DevMon.app
 ./build.sh --zip --dmg   # release build plus build/DevMon.zip and build/DevMon.dmg
 open build/DevMon.app --args --demo --open   # demo data, for screenshots
@@ -193,8 +203,8 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 | `Sources/DevMon/App.swift` | Menu bar item, popover, `⌥M` hotkey |
 | `Sources/DevMon/Store.swift` | State, sampling cadence, alerts, actions |
 | `Sources/DevMon/Metrics/` | System and process samplers |
-| `Sources/DevMon/Dev/` | Ports (parsing, classification, grouping), emulators, orphans, health, cleanup scanner |
-| `Tests/DevMonTests/` | Unit tests for the port parser, classifier and grouping (`swift test`) |
+| `Sources/DevMon/Dev/` | Ports (parsing, classification, grouping), agent sessions, emulators, orphans, health, cleanup scanner |
+| `Tests/DevMonTests/` | Unit tests for ports (parser, classifier, grouping) and agents (detection, MCPs, leftovers) (`swift test`) |
 | `Sources/DevMon/UI/` | Popover, cleanup window, components, themes |
 | `Sources/DevMon/L10n.swift` | `L("…")` lookup and the language override |
 | `scripts/localizations.py` | Translations (the source of truth) |
@@ -210,9 +220,15 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 - `--open` opens the popover at launch.
 - `--cleanup` opens the cleanup window at launch.
 - `--scan-report` prints the cleanup scan and exits.
+- `--agents-report` prints each agent session (harness, name, project, model, host, memory, processes, ports) with its work and MCP servers, then the processes left behind, and exits.
 - `--ports-report` prints the port groups from one real `lsof` and exits. Each line shows `dev` or `system`, the pid, the name, the project, the port count and every `:port@host`. A trailing `!` marks a port reachable from the network.
 
-You can also force any setting for a single run, for example `-language es -density full -textSize large -theme oled`. For screenshots, `-expandPort <name>`, `-showSystemPorts YES` and `-scrollTo dev` open a port group, the System and apps section, and scroll to the dev panel.
+You can also force any setting for a single run, for example `-language es -density full -textSize large -theme oled`. For screenshots:
+- `-expandPort <name>` opens a port group.
+- `-showSystemPorts YES` opens the System and apps section.
+- `-expandAgent <session name>` opens an agent session.
+- `-showLeftovers YES` opens Left behind by agents.
+- `-scrollTo dev` or `-scrollTo agents` scrolls to that card.
 
 **Releases:** push a tag such as `v0.1.0`. The release workflow does three things:
 1. Builds the app.

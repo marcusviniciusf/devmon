@@ -1,5 +1,6 @@
 /* Keys are the English UI text. Generated alongside the Swift sources. */
 "%@ (downloaded updates)" = "%@ (atualizações baixadas)";
+"%@ ago" = "há %@";
 "%@ found · %@ free on disk" = "%@ encontrados · %@ livres no disco";
 "%@ free" = "%@ livres";
 "%@ free. Dev caches add up to %@." = "%@ livres. Caches de dev somam %@.";
@@ -15,16 +16,19 @@
 "%ld folders · keeps the newest version" = "%ld pastas · mantém a versão mais recente";
 "%ld from runtimes that no longer exist" = "%ld de runtimes que não existem mais";
 "%ld items could not be moved" = "%ld itens não puderam ser movidos";
+"%ld left behind" = "%ld esquecidos";
 "%ld older than 90 days · they hold dSYMs of shipped builds" = "%ld com mais de 90 dias · guardam dSYMs de versões publicadas";
 "%ld performance · %ld efficiency" = "%ld desempenho · %ld eficiência";
 "%ld proc" = "%ld proc";
 "%ld processes" = "%ld processos";
 "%ld projects · rebuilt on the next build" = "%ld projetos · recompila no próximo build";
+"%ld sessions" = "%ld sessões";
 "%ld transform caches" = "%ld caches de transformação";
 "%ld unused for over 60 days · deletes the apps and data in each" = "%ld sem uso há mais de 60 dias · apaga apps e dados de cada um";
 "%ld versions · keeps the newest" = "%ld versões · mantém a mais recente";
 "+%ld smaller" = "+%ld menores";
 "100%% = 1 core. Bar = share of all %ld cores." = "100%% = 1 núcleo. Barra = parte dos %ld núcleos.";
+"Agents" = "Agentes";
 "All" = "Todos";
 "Android Emulator" = "Emulador Android";
 "Android SDK cache" = "Cache do Android SDK";
@@ -76,10 +80,12 @@
 "Large" = "Grande";
 "Large downloads" = "Downloads grandes";
 "Large files and old installers. Never pre-selected." = "Arquivos grandes e instaladores antigos. Nunca vêm marcados.";
+"Left behind by agents · %ld" = "Esquecidos por agentes · %ld";
 "Light" = "Claro";
 "Listening on all network interfaces, so other devices on your network can reach it" = "Ouvindo em todas as interfaces de rede: outros dispositivos da sua rede conseguem acessar";
 "Logs" = "Logs";
 "Looking for what can be cleaned…" = "Procurando o que dá para limpar…";
+"MCP servers" = "Servidores MCP";
 "Mac is heating up" = "Mac esquentando";
 "Measuring folders…" = "Medindo pastas…";
 "Measuring…" = "Medindo…";
@@ -90,6 +96,7 @@
 "Moss" = "Musgo";
 "Most memory" = "Mais memória";
 "Never suggest this item" = "Nunca sugerir este item";
+"No agent sessions running" = "Nenhuma sessão de agente rodando";
 "No dev ports listening" = "Nenhuma porta de dev em escuta";
 "No listening ports" = "Nenhuma porta em escuta";
 "No orphan processes" = "Nenhum processo órfão";
@@ -109,9 +116,11 @@
 "Permanently deletes everything in the Trash, not only what DevMon moved." = "Apaga de vez tudo o que está na Lixeira, não só o que o DevMon moveu.";
 "Playwright MCP browsers" = "Navegadores do Playwright MCP";
 "Playwright browsers" = "Navegadores do Playwright";
+"Ports" = "Portas";
 "Preventing sleep: %@" = "Impedem o sono: %@";
 "Process name" = "Nome do processo";
 "Processes" = "Processos";
+"Processes still running in an agent's worktree after the session that started them ended." = "Processos ainda rodando no worktree de um agente depois que a sessão que os iniciou terminou.";
 "Projects" = "Projetos";
 "Quit" = "Encerrar";
 "Quit %@" = "Encerrar %@";
@@ -130,6 +139,7 @@
 "Show each process" = "Ver cada processo";
 "Show in Finder" = "Mostrar no Finder";
 "Show less" = "Mostrar menos";
+"Show what this session runs" = "Mostrar o que esta sessão roda";
 "Shut down" = "Desligar";
 "Shut down emulator" = "Desligar emulador";
 "Simulator caches" = "Caches de simulador";
@@ -137,12 +147,14 @@
 "Stale projects" = "Projetos parados";
 "Standard" = "Padrão";
 "Stop" = "Parar";
+"Stop this %@ session (%ld processes)?" = "Parar esta sessão do %@ (%ld processos)?";
 "Suggest ignored items again" = "Voltar a sugerir itens ignorados";
 "Swap %@. %@ uses %@." = "Swap %@. %@ usa %@.";
 "Swap %@. Emulator %@ uses %@." = "Swap %@. Emulador %@ usa %@.";
 "System" = "Sistema";
 "System and apps · %ld" = "Sistema e apps · %ld";
 "Text size" = "Tamanho do texto";
+"The session loses this server's tools until it restarts it." = "A sessão perde as ferramentas deste servidor até reiniciá-lo.";
 "Theme" = "Tema";
 "Tool cleanup ran on %@ of caches." = "A limpeza das ferramentas rodou em %@ de caches.";
 "Trash emptied." = "Lixeira esvaziada.";
@@ -150,6 +162,7 @@
 "Unused simulators" = "Simuladores parados";
 "View" = "Visualização";
 "Wired" = "Fixa";
+"Working in" = "Trabalhando em";
 "Xcode Previews" = "Previews do Xcode";
 "Xcode and iOS" = "Xcode e iOS";
 "Xcode open" = "Xcode aberto";
@@ -181,6 +194,7 @@
 "medium" = "médio";
 "no AVD uses it · SDK Manager downloads it again" = "nenhum AVD usa · o SDK Manager baixa de novo";
 "no parent, no port · %@ ago" = "sem pai, sem porta · há %@";
+"no saved history" = "sem histórico salvo";
 "node_modules, Pods and builds of repos with no recent commit. An install brings them back." = "node_modules, Pods e builds de repos sem commit recente. Volta com um install.";
 "npx playwright install downloads them again" = "o npx playwright install baixa de novo";
 "ok" = "ok";
@@ -188,6 +202,8 @@
 "packages downloaded by Bun" = "pacotes baixados pelo Bun";
 "packages downloaded by Yarn" = "pacotes baixados pelo Yarn";
 "packages downloaded by npm" = "pacotes baixados pelo npm";
+"pids %@" = "pids %@";
+"pids %@ · %ld%% CPU" = "pids %@ · %ld%% CPU";
 "plugged in" = "tomada";
 "ports" = "portas";
 "process running" = "processo rodando";

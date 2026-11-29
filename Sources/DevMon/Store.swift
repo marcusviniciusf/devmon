@@ -32,6 +32,8 @@ final class Store: ObservableObject {
     @Published var portGroups: [PortGroup] = []
     @Published var emulators: [Emulator] = []
     @Published var orphans: [Orphan] = []
+    @Published var agents: [AgentSession] = []
+    @Published var leftovers: [AgentLeftover] = []
     @Published var cleanItems: [CleanItem] = []
     @Published var cleanSelection: Set<String> = []
     @Published var cleanScanning = false
@@ -47,6 +49,7 @@ final class Store: ObservableObject {
 
     private let systemSampler = SystemSampler()
     private let processSampler = ProcessSampler()
+    private let agentCache = AgentCache()
     private let queue = DispatchQueue(label: "devmon.sampler", qos: .utility)
     private var fastTimer: Timer?
     private var slowTimer: Timer?
@@ -104,17 +107,21 @@ final class Store: ObservableObject {
             return
         }
         let ports = self.ports
-        queue.async { [systemSampler, processSampler] in
+        queue.async { [systemSampler, processSampler, agentCache] in
             let sys = systemSampler.sample()
             let procs = processSampler.sample()
             let groups = processSampler.groupByProject(procs, ports: ports)
             let apps = Self.aggregate(procs)
+            let agents = agentCache.sample(procs: procs, ports: ports, projects: processSampler)
             DispatchQueue.main.async {
                 let energy = Dictionary(uniqueKeysWithValues: self.apps.compactMap { a in a.energy.map { (a.name, $0) } })
                 self.system = sys
                 self.procs = procs
                 self.apps = apps.map { var a = $0; a.energy = energy[a.name]; return a }
                 self.projects = groups
+                self.agents = agents.sessions
+                self.leftovers = agents.leftovers
+                self.orphans = self.orphansOutsideAgents(self.orphans)
                 self.rebuildPortGroups()
                 self.recomputeInsight()
             }
@@ -136,12 +143,18 @@ final class Store: ObservableObject {
                 self.portScripts = scripts
                 self.rebuildPortGroups()
                 self.emulators = emus
-                self.orphans = orphans
+                self.orphans = self.orphansOutsideAgents(orphans)
                 self.health.sleepBlockers = blockers.filter { $0 != "caffeinate" || !self.caffeinated }
                 self.health.battery = battery
                 self.recomputeInsight()
             }
         }
+    }
+
+    /// A process an agent left in its worktree shows under Agents, not twice.
+    private func orphansOutsideAgents(_ list: [Orphan]) -> [Orphan] {
+        let left = Set(leftovers.flatMap(\.pids))
+        return list.filter { !left.contains($0.proc.pid) }
     }
 
     /// In-memory only: the same `lsof` output, regrouped whenever ports or projects change.
@@ -290,7 +303,7 @@ final class Store: ObservableObject {
         let pids = Set(row.pids)
         return procs.filter { pids.contains($0.pid) }.map { p in
             let what = commandCache[p.pid] ?? {
-                let c = Self.describe(p)
+                let c = Self.describe(p, args: ProcessSampler.arguments(p.pid))
                 commandCache[p.pid] = c
                 return c
             }()
@@ -302,19 +315,24 @@ final class Store: ObservableObject {
     }
 
     /// Short human label for a process: the script a runtime is running, or the helper role of an app.
-    nonisolated private static func describe(_ p: ProcInfo) -> String {
+    nonisolated static func describe(_ p: ProcInfo, args allArgs: [String]) -> String {
         let exe = (p.path as NSString).lastPathComponent
         // App helpers: "Brave Browser Helper (Renderer)" -> "Renderer"
         if let open = exe.firstIndex(of: "("), let close = exe.lastIndex(of: ")"), open < close {
             return String(exe[exe.index(after: open)..<close])
         }
-        let args = ProcessSampler.arguments(p.pid).dropFirst()
+        let args = allArgs.dropFirst()
         var parts: [String] = []
         for a in args {
             if a.hasPrefix("--type=") { return String(a.dropFirst(7)) }
             if a.hasPrefix("-") { if parts.isEmpty { continue } else { parts.append(a); break } }
             // Paths become their meaningful tail: ".../node_modules/.bin/metro" -> "metro"
             var name = a.contains("/") ? (a as NSString).lastPathComponent : a
+            // A script deep inside a package is named after the package: ".../jest-worker/build/workers/processChild.js" -> "jest-worker"
+            if let pkg = packageName(a), [".js", ".mjs", ".cjs"].contains(where: { name.hasSuffix($0) }) {
+                parts.append(pkg)
+                if parts.count == 2 { break } else { continue }
+            }
             if ["index.js", "cli.js", "main.js", "index.mjs", "cli.mjs"].contains(name) {
                 name = ((a as NSString).deletingLastPathComponent as NSString).lastPathComponent
                 if name == "bin" || name == "dist" || name == "build" {
@@ -326,6 +344,15 @@ final class Store: ObservableObject {
         }
         let text = parts.joined(separator: " ")
         return text.isEmpty ? (exe.isEmpty ? p.name : exe) : String(text.prefix(40))
+    }
+
+    /// "/x/node_modules/@scope/pkg/dist/a.js" -> "@scope/pkg"; nil outside node_modules.
+    nonisolated private static func packageName(_ path: String) -> String? {
+        guard let r = path.range(of: "/node_modules/", options: .backwards) else { return nil }
+        let parts = path[r.upperBound...].split(separator: "/")
+        guard let first = parts.first, first != ".bin" else { return nil }
+        if first.hasPrefix("@"), parts.count > 1 { return "\(first)/\(parts[1])" }
+        return String(first)
     }
 
     nonisolated private static func aggregate(_ procs: [ProcInfo]) -> [AppRow] {
@@ -450,6 +477,13 @@ final class Store: ObservableObject {
         }
         if !ports.isEmpty {
             lines.append("Ports: " + ports.map { ":\($0.port) \($0.command)" }.joined(separator: ", "))
+        }
+        for a in agents {
+            let work = a.work.map(\.project).filter { $0 != a.home }
+            lines.append("Agent: \(a.harness)\(a.model.map { " \($0)" } ?? "") in \(a.home)\(work.isEmpty ? "" : " -> " + work.joined(separator: ", ")): \(Format.bytes(a.rss)), \(a.pids.count) processes, \(a.mcps.count) MCP servers")
+        }
+        if !leftovers.isEmpty {
+            lines.append("Left behind by agents: " + leftovers.map { "\($0.name) ×\($0.count) in \($0.worktree) (\(Format.bytes($0.rss)))" }.joined(separator: ", "))
         }
         if !emulators.isEmpty {
             lines.append("Emulators: " + emulators.map { "\($0.name) (\(Format.bytes($0.rss)))" }.joined(separator: ", "))
