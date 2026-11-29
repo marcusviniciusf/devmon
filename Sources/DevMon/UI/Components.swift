@@ -51,7 +51,7 @@ struct Bar: View {
                 Capsule().fill(color).frame(width: g.size.width * max(0, min(1, fraction)))
             }
         }
-        .frame(height: 3 * zoom)
+        .frame(height: 2 * zoom)
     }
 }
 
@@ -136,9 +136,32 @@ struct KillableRow<Label: View>: View {
     }
 }
 
+private struct RowHoveredKey: EnvironmentKey { static let defaultValue = true }
+
+extension EnvironmentValues {
+    /// False while the enclosing row (see `revealsActionsOnHover`) is not under the pointer.
+    var rowHovered: Bool {
+        get { self[RowHoveredKey.self] }
+        set { self[RowHoveredKey.self] = newValue }
+    }
+}
+
+private struct RevealActionsOnHover: ViewModifier {
+    @State private var hover = false
+    func body(content: Content) -> some View {
+        content.environment(\.rowHovered, hover).onHover { hover = $0 }
+    }
+}
+
+extension View {
+    /// Hides the row's `ConfirmPill`s until the pointer is over the row.
+    func revealsActionsOnHover() -> some View { modifier(RevealActionsOnHover()) }
+}
+
 /// Two-step button: first click arms it, second click runs.
 struct ConfirmPill: View {
     @Environment(\.zoom) private var zoom
+    @Environment(\.rowHovered) private var rowHovered
     let label: String
     let action: () -> Void
     @State private var armed = false
@@ -149,5 +172,6 @@ struct ConfirmPill: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) { armed = false }
             }
         }
+        .opacity(rowHovered || armed ? 1 : 0)
     }
 }

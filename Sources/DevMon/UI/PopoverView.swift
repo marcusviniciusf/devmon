@@ -259,7 +259,8 @@ struct PopoverView: View {
         Card(padding: 10) {
             Text(L("Most memory")).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).padding(.bottom, 2 * zoom)
             appRows(store.apps.sorted { $0.rss > $1.rss }, value: { Format.bytes($0.rss) },
-                    fraction: { $0.rss / max(1, store.system.memTotal) })
+                    fraction: { $0.rss / max(1, store.system.memTotal) },
+                    hint: L("Bar = share of the %@ of RAM. Red above 25%%.", Format.bytes(store.system.memTotal)))
         }
     }
 
@@ -375,16 +376,16 @@ struct PopoverView: View {
             switch procTab {
             case .projects: projectRows
             case .memory: appRows(store.apps.sorted { $0.rss > $1.rss }, value: { Format.bytes($0.rss) },
-                                  fraction: { $0.rss / max(1, store.system.memTotal) })
-                legend(L("Bar = share of the %@ of RAM. Red above 25%%.", Format.bytes(store.system.memTotal)))
+                                  fraction: { $0.rss / max(1, store.system.memTotal) },
+                                  hint: L("Bar = share of the %@ of RAM. Red above 25%%.", Format.bytes(store.system.memTotal)))
             case .cpu: appRows(store.apps.sorted { $0.cpu > $1.cpu }, value: { "\(Int($0.cpu))%" },
-                               fraction: { $0.cpu / Double(max(1, cores) * 100) })
-                legend(L("100%% = 1 core. Bar = share of all %ld cores.", cores))
+                               fraction: { $0.cpu / Double(max(1, cores) * 100) },
+                               hint: L("100%% = 1 core. Bar = share of all %ld cores.", cores))
             case .energy:
                 let rows = store.apps.filter { $0.energy != nil }.sorted { ($0.energy ?? 0) > ($1.energy ?? 0) }
                 if rows.isEmpty { Text(L("Measuring…")).foregroundStyle(t.muted).padding(.vertical, 4 * zoom) }
-                appRows(rows, value: { energyLabel($0.energy ?? 0) }, fraction: { ($0.energy ?? 0) / 100 })
-                if !rows.isEmpty { legend(L("Energy impact as measured by macOS.")) }
+                appRows(rows, value: { energyLabel($0.energy ?? 0) }, fraction: { ($0.energy ?? 0) / 100 },
+                        hint: L("Energy impact as measured by macOS."))
             }
         }
     }
@@ -418,7 +419,8 @@ struct PopoverView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func appRows(_ rows: [AppRow], value: @escaping (AppRow) -> String, fraction: @escaping (AppRow) -> Double) -> some View {
+    private func appRows(_ rows: [AppRow], value: @escaping (AppRow) -> String, fraction: @escaping (AppRow) -> Double,
+                         hint: String) -> some View {
         VStack(spacing: 0 * zoom) {
             ForEach(Array(rows.prefix(density.processRows))) { a in
                 VStack(spacing: 3 * zoom) {
@@ -439,8 +441,9 @@ struct PopoverView: View {
                         .buttonStyle(.plain)
                         .help(L("Show each process"))
                         Text(value(a)).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).monospacedDigit()
+                            .help(hint)
                     }
-                    Bar(fraction: fraction(a), color: barColor(fraction(a)))
+                    Bar(fraction: fraction(a), color: barColor(fraction(a))).help(hint)
                     if expanded == a.name { detailRows(a) }
                 }
             }
@@ -475,14 +478,9 @@ struct PopoverView: View {
     }
 
     /// Red only when one row holds more than a quarter of the resource.
-    private func barColor(_ fraction: Double) -> Color { fraction > 0.25 ? t.danger : t.accent }
+    private func barColor(_ fraction: Double) -> Color { fraction > 0.25 ? t.danger : t.muted.opacity(0.6) }
 
     private var cores: Int { store.system.perfCores + store.system.effCores }
-
-    private func legend(_ text: String) -> some View {
-        Text(text).font(.system(size: 10 * zoom)).foregroundStyle(t.muted)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4 * zoom)
-    }
 
     // MARK: Dev
 
@@ -494,7 +492,7 @@ struct PopoverView: View {
                 devTile(.orphans, "\(store.orphans.count)", L("orphans"), warn: !store.orphans.isEmpty)
                 devTile(.cleanup, store.cleanScanning && store.cleanItems.isEmpty ? "…" :
                             Format.shortBytes(store.cleanTotal), L("cleanup"),
-                        warn: store.cleanTotal > 20 * 1_073_741_824)
+                        warn: store.system.diskFraction >= 0.9 && store.cleanTotal > 0)
             }
             VStack(spacing: 0 * zoom) {
                 switch devTab {
@@ -530,6 +528,8 @@ struct PopoverView: View {
                 trailing()
             }
             .padding(.vertical, 5 * zoom)
+            .contentShape(Rectangle())
+            .revealsActionsOnHover()
         }
     }
 
@@ -618,6 +618,8 @@ struct PopoverView: View {
                 ConfirmPill(label: L("Stop")) { store.terminate(pids: [g.pid], force: false) }
             }
             .padding(.vertical, 5 * zoom)
+            .contentShape(Rectangle())
+            .revealsActionsOnHover()
             if open && g.ports.count > 1 {
                 VStack(spacing: 0) {
                     ForEach(g.ports) { p in

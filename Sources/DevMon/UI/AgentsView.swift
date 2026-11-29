@@ -113,6 +113,8 @@ struct AgentsCard: View {
                         ConfirmPill(label: L("Stop")) { store.terminate(pids: m.pids.reversed(), force: false) }
                             .help(L("The session loses this server's tools until it restarts it."))
                     }
+                    .contentShape(Rectangle())
+                    .revealsActionsOnHover()
                 }
             }
             if !s.ports.isEmpty {
@@ -169,6 +171,8 @@ struct AgentsCard: View {
                         ConfirmPill(label: L("Quit")) { store.terminate(pids: l.pids.reversed(), force: false) }
                     }
                     .padding(.vertical, 3 * zoom)
+                    .contentShape(Rectangle())
+                    .revealsActionsOnHover()
                     .help(L("pids %@", l.pids.map(String.init).joined(separator: ", ")))
                 }
                 if store.leftovers.count > 1 {
