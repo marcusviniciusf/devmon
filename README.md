@@ -37,6 +37,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 
 **Processes**
 - Top apps by memory, CPU or energy. Expand any row to see each process inside it: `expo start`, `jest --watch`, a browser renderer.
+- A thin grey bar under each row shows its share of RAM or of all cores. It turns red above 25%. Hover the bar or the value to see what it measures.
 - Processes grouped by git repo or worktree.
 - Quit or force quit from the list. Every quit asks for confirmation inline.
 - `⌥M` from any app opens process search.
@@ -56,6 +57,8 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - A warning icon marks ports that other machines on your network can reach (bound to `*`, `0.0.0.0`, `::` or a LAN address). Loopback ports stay quiet.
 - Booted iOS simulators and Android emulators, their memory, and a Shut down button.
 - Orphaned dev processes: a `node` whose folder was deleted, or one that has run for hours with no parent and no port.
+- Stop, Quit and Shut down appear when you hover a row, so the lists stay calm. The first click arms the button and the second runs it.
+- The **cleanup** tile shows how much space you can reclaim. It turns amber only when the disk is at least 90% full.
 
 **Cleanup** ([how it stays safe](#cleanup-safely))
 - Xcode and iOS: DerivedData, old DeviceSupport, unavailable and unused simulators, archives, previews.
@@ -126,6 +129,7 @@ open ~/Applications/DevMon.app
 | Find and quit a process | Press `⌥M` from any app |
 | See the processes behind a row | Click the row |
 | Quit a process | Hover the row, click ×, then **Quit** (graceful) or **Force** |
+| Stop a port, emulator or orphan | Hover the row, click **Stop** (or **Shut down**, **Quit**), then **Confirm** |
 | Clean up | Gear menu → **Open cleanup…**, or click the **cleanup** tile |
 | Change view mode, text size, theme or language | Gear menu |
 | Open DevMon at login | Gear menu |
