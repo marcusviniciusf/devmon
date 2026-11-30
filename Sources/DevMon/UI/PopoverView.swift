@@ -92,7 +92,7 @@ struct PopoverView: View {
     }
 
     /// The Agents card stays out of the way on Macs with no coding agents running.
-    private var showAgents: Bool { !store.agents.isEmpty || !store.leftovers.isEmpty }
+    private var showAgents: Bool { !store.agentSessions.isEmpty || !store.leftovers.isEmpty }
 
     // MARK: Header
 

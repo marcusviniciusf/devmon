@@ -71,6 +71,7 @@
 "Gradle: old versions" = "Gradle: versiones antiguas";
 "Graphite" = "Grafito";
 "HOW_IT_WORKS" = "Nada se borra directamente: todo va a la Papelera, y el espacio solo vuelve cuando la vacías. pnpm, Homebrew y los simuladores usan el comando de limpieza de la propia herramienta. Los elementos de apps abiertas, emuladores encendidos y repos con un proceso en marcha nunca vienen marcados. Los proyectos solo vienen marcados tras 30 días sin commit ni checkout. Haz clic derecho en un elemento para no volver a sugerirlo.";
+"Helpers without history · %ld" = "Auxiliares sin historial · %ld";
 "Homebrew downloads" = "descargas de Homebrew";
 "How it works" = "Cómo funciona";
 "Image %@ %@" = "Imagen %@ %@";
@@ -134,6 +135,7 @@
 "Rebuilt on the next build or when a device connects." = "Se recrea en el próximo build o al conectar un dispositivo.";
 "Rescan" = "Volver a escanear";
 "Search processes (⌥M)" = "Buscar proceso (⌥M)";
+"Short-lived agent processes a host app starts, for example to name a chat. They keep no history." = "Procesos breves de agente que inicia una app, por ejemplo para nombrar un chat. No guardan historial.";
 "Show all (+%ld)" = "Mostrar todos (+%ld)";
 "Show each port" = "Ver cada puerto";
 "Show each process" = "Ver cada proceso";
@@ -194,7 +196,6 @@
 "medium" = "medio";
 "no AVD uses it · SDK Manager downloads it again" = "ningún AVD la usa · SDK Manager la descarga de nuevo";
 "no parent, no port · %@ ago" = "sin padre, sin puerto · hace %@";
-"no saved history" = "sin historial guardado";
 "node_modules, Pods and builds of repos with no recent commit. An install brings them back." = "node_modules, Pods y builds de repos sin commits recientes. Vuelven con un install.";
 "npx playwright install downloads them again" = "npx playwright install los descarga de nuevo";
 "ok" = "ok";

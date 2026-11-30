@@ -105,6 +105,9 @@ extension Store {
                          startTime: now.addingTimeInterval(-1500),
                          work: [AgentWork(project: "acme-mobile", commands: ["expo"], pids: [7102], rss: 420 * mb, cpu: 8)],
                          mcps: [], pids: [7101, 7102], ports: [8082], rss: 610 * mb, cpu: 9),
+            AgentSession(pid: 7151, harness: "Claude Code", title: nil, model: "haiku-5-5", host: "T3 Code", home: "~",
+                         homePath: "/Users/demo", sessionID: nil, ephemeral: true, startTime: now.addingTimeInterval(-20),
+                         work: [], mcps: [], pids: [7151], ports: [], rss: 180 * mb, cpu: 2),
         ]
         leftovers = [
             AgentLeftover(name: "jest-worker", worktree: "fix-login-timeout", harness: "OpenCode", pids: [7201, 7202],

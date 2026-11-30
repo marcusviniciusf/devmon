@@ -48,6 +48,8 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Expand a session to see its commands grouped by project, its MCP servers with their memory, and its ports. Stop the whole session, or one MCP server.
 - **Left behind by agents:** parentless processes still running in an agent worktree (`.claude/worktrees`, OpenCode, Cursor, Codex, T3). For example, a `jest-worker` holding 375 MB for 5 days after its session ended.
 - Claude Code session names come from its own history in `~/.claude/projects`. DevMon reads only the bytes added since the last check.
+- Session age comes from the session's history file, not its process. T3 Code relaunches `claude` every turn, so the process is often seconds old.
+- The four heaviest sessions show first; **Show all** lists the rest. Left-behind processes sit at the top of the card. Short-lived helpers with no history (a host app naming a chat, for example) fold into one line.
 - The card appears only while an agent is running or left something behind. Compact mode shows a one-line summary.
 
 **Dev panel**
