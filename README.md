@@ -63,11 +63,11 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - The **cleanup** tile shows how much space you can reclaim. It turns amber only when the disk is at least 90% full.
 
 **Cleanup** ([how it stays safe](#cleanup-safely))
-- Xcode and iOS: DerivedData, old DeviceSupport, unavailable and unused simulators, archives, previews.
-- Android: AVDs, unused system images, old Gradle versions.
+- Xcode and iOS: DerivedData, the Clang module cache, old DeviceSupport, unavailable and unused simulators, archives, previews.
+- Android: AVDs, unused system images, old Gradle versions, old NDKs.
 - Package managers: npm, pnpm (`store prune`), Yarn, Bun, CocoaPods, Homebrew (`brew cleanup`), pip, Cargo, Metro and Jest caches.
 - Stale projects: `node_modules`, `Pods`, `build`, `.next`, `.expo` and `.turbo` in repos with no commit for 30 days.
-- Caches of closed apps, logs, and large old downloads.
+- Caches of closed apps, including the web caches Electron apps (Claude, Slack, Cursor) keep in Application Support, logs, and large old downloads.
 
 **Health**
 - A keep-awake toggle (caffeinate), and the apps that prevent sleep.
@@ -142,7 +142,7 @@ open ~/Applications/DevMon.app
 The cleanup window lists everything it finds. You decide what goes.
 
 - **Nothing is deleted outright.** Items go to the Trash, and the space comes back when you empty it. The window offers that as a separate step with its own confirmation.
-- **Only safe items come pre-selected.** Safe means the item is rebuilt automatically, like DerivedData or a package cache. Some items hold data or take a long time to download again: AVDs, archives, Gradle dependencies, Playwright browsers, downloads. Those are marked *review* and never pre-selected.
+- **Only safe items come pre-selected.** Safe means the item is rebuilt automatically, like DerivedData or a package cache. Some items hold data or take a long time to download again: AVDs, archives, old NDKs, Gradle dependencies, Playwright browsers, downloads. Those are marked *review* and never pre-selected.
 - **Things in use are protected.** Caches of open apps, running emulators, and repos with a running process are flagged and left unselected.
 - **Tools clean themselves where they can.** pnpm, Homebrew and simulators are cleaned with their own commands: `pnpm store prune`, `brew cleanup` and `simctl delete`.
 - **Stale means stale.** A repo's build artifacts are pre-selected only after 30 days without a commit or checkout.

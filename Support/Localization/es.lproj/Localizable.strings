@@ -1,5 +1,6 @@
 /* Keys are the English UI text. Generated alongside the Swift sources. */
 "%@ (downloaded updates)" = "%@ (actualizaciones descargadas)";
+"%@ (web cache)" = "%@ (caché web)";
 "%@ ago" = "hace %@";
 "%@ found · %@ free on disk" = "%@ encontrados · %@ libres en el disco";
 "%@ free" = "%@ libres";
@@ -9,6 +10,7 @@
 "%@ of safe items already selected" = "%@ de elementos seguros ya marcados";
 "%@ quit." = "%@ cerrado.";
 "%@ uses %@." = "%@ usa %@.";
+"%@ · keeps %@ · a project may pin an older one (ndkVersion)" = "%@ · conserva %@ · un proyecto puede fijar una más antigua (ndkVersion)";
 "%@ · up %@" = "%@ · activo hace %@";
 "%@, %ld ports" = "%@, %ld puertos";
 "%ld cycles" = "%ld ciclos";
@@ -39,6 +41,7 @@
 "Cache" = "Caché";
 "Caches of closed apps, and logs. Open apps are left out." = "Cachés de apps cerradas y logs. Las apps abiertas quedan fuera.";
 "Cancel" = "Cancelar";
+"Clang module cache" = "Caché de módulos de Clang";
 "Clean %@" = "Limpiar %@";
 "Clean only this" = "Limpiar solo este";
 "Cleaning…" = "Limpiando…";
@@ -108,6 +111,7 @@
 "Nothing to clean" = "Nada que limpiar";
 "Nothing to clean." = "Nada que limpiar.";
 "Old %@ DeviceSupport" = "%@ DeviceSupport antiguos";
+"Old Android NDKs" = "NDK antiguos de Android";
 "Old archives" = "Archives antiguos";
 "Open at login" = "Abrir al iniciar sesión";
 "Open cleanup" = "Ver limpieza";
@@ -170,6 +174,7 @@
 "Xcode open" = "Xcode abierto";
 "app logs and crash reports" = "logs de apps e informes de fallos";
 "app open" = "app abierta";
+"build running" = "build en marcha";
 "cache · the app rebuilds it on launch" = "caché · la app la recrea al abrir";
 "case" = "estuche";
 "charging" = "cargando";
@@ -207,6 +212,7 @@
 "pids %@ · %ld%% CPU" = "pids %@ · %ld%% CPU";
 "plugged in" = "enchufado";
 "ports" = "puertos";
+"precompiled modules · rebuilt on the next build" = "módulos precompilados · se recrean en el próximo build";
 "process running" = "proceso en marcha";
 "removes only packages no project uses (pnpm store prune)" = "elimina solo los paquetes que ningún proyecto usa (pnpm store prune)";
 "review" = "revisar";
