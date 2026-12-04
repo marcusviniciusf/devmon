@@ -21,6 +21,12 @@ HOW_ES = ("Nada se borra directamente: todo va a la Papelera, y el espacio solo 
 
 # key: (pt-BR, es)
 T = {
+"CPU alerts": ("Alertas de CPU", "Alertas de CPU"),
+"Alert when CPU stays above": ("Alertar quando a CPU passar de", "Alertar cuando la CPU pase de"),
+"CPU at %ld%% for %@": ("CPU em %ld%% há %@", "CPU al %ld%% durante %@"),
+"%@ uses %ld%% CPU.": ("%@ usa %ld%% de CPU.", "%@ usa %ld%% de CPU."),
+"%@ may be stuck": ("%@ pode estar travado", "%@ podría estar colgado"),
+"%ld%% CPU for %@ without a break.": ("%ld%% de CPU há %@ sem parar.", "%ld%% de CPU durante %@ sin pausa."),
 "%@ ago": ("há %@", "hace %@"),
 "%ld left behind": ("%ld esquecidos", "%ld olvidados"),
 "%ld sessions": ("%ld sessões", "%ld sesiones"),
