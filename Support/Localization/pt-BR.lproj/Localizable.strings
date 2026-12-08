@@ -4,6 +4,8 @@
 "%@ found · %@ free on disk" = "%@ encontrados · %@ livres no disco";
 "%@ free" = "%@ livres";
 "%@ free. Dev caches add up to %@." = "%@ livres. Caches de dev somam %@.";
+"%@ in ~/Library" = "%@ em ~/Library";
+"%@ moved to the Trash (%@). The space comes back when you empty the Trash." = "%@ foi para a Lixeira (%@). O espaço volta quando você esvaziar a Lixeira.";
 "%@ moved to the Trash. The space comes back when you empty the Trash." = "%@ movidos para a Lixeira. O espaço volta ao esvaziar a Lixeira.";
 "%@ of %@" = "%@ de %@";
 "%@ of safe items already selected" = "%@ de itens seguros já marcados";
@@ -11,6 +13,8 @@
 "%@ uses %@." = "%@ usa %@.";
 "%@ · up %@" = "%@ · ativo há %@";
 "%@, %ld ports" = "%@, %ld portas";
+"%@: %@" = "%@: %@";
+"%ld apps · %@" = "%ld apps · %@";
 "%ld cycles" = "%ld ciclos";
 "%ld days ago" = "há %ld dias";
 "%ld folders · keeps the newest version" = "%ld pastas · mantém a versão mais recente";
@@ -34,6 +38,7 @@
 "Android SDK cache" = "Cache do Android SDK";
 "App caches and logs" = "Caches de apps e logs";
 "Apps" = "Apps";
+"Apps go to the Trash with their caches, logs and window state. Settings and app data are listed but not selected: tick them to remove everything. Homebrew apps are removed with brew uninstall --cask. Apple's apps are not listed." = "Os apps vão para a Lixeira com seus caches, logs e estado de janelas. Ajustes e dados do app aparecem, mas desmarcados: marque para remover tudo. Apps do Homebrew são removidos com brew uninstall --cask. Apps da Apple não aparecem.";
 "Automatic" = "Automático";
 "Bar = share of the %@ of RAM. Red above 25%%." = "Barra = parte dos %@ de RAM. Vermelho acima de 25%%.";
 "Cache" = "Cache";
@@ -47,9 +52,11 @@
 "Compressed" = "Comprimida";
 "Confirm" = "Confirmar";
 "Confirm: %ld items to the Trash" = "Confirmar: %ld itens para a Lixeira";
+"Confirm: move to the Trash" = "Confirmar: mover para a Lixeira";
 "Copied" = "Copiado";
 "Copy diagnostics" = "Copiar diagnóstico";
 "Cores" = "Núcleos";
+"Could not move: %@" = "Não foi possível mover: %@";
 "Couldn't empty the Trash: %@" = "Não consegui esvaziar a Lixeira: %@";
 "Default" = "Padrão";
 "Disk" = "Disco";
@@ -84,9 +91,11 @@
 "Light" = "Claro";
 "Listening on all network interfaces, so other devices on your network can reach it" = "Ouvindo em todas as interfaces de rede: outros dispositivos da sua rede conseguem acessar";
 "Logs" = "Logs";
+"Looking for installed apps…" = "Procurando apps instalados…";
 "Looking for what can be cleaned…" = "Procurando o que dá para limpar…";
 "MCP servers" = "Servidores MCP";
 "Mac is heating up" = "Mac esquentando";
+"Measuring apps…" = "Medindo apps…";
 "Measuring folders…" = "Medindo pastas…";
 "Measuring…" = "Medindo…";
 "Memory" = "Memória";
@@ -97,6 +106,7 @@
 "Most memory" = "Mais memória";
 "Never suggest this item" = "Nunca sugerir este item";
 "No agent sessions running" = "Nenhuma sessão de agente rodando";
+"No apps found." = "Nenhum app encontrado.";
 "No dev ports listening" = "Nenhuma porta de dev em escuta";
 "No listening ports" = "Nenhuma porta em escuta";
 "No orphan processes" = "Nenhum processo órfão";
@@ -130,9 +140,11 @@
 "Quit DevMon" = "Sair do DevMon";
 "Quit all" = "Encerrar todos";
 "Quit everything in %@?" = "Encerrar tudo de %@?";
+"Quit the app first" = "Feche o app antes";
 "R" = "D";
 "Rebuilt on the next build or when a device connects." = "Recriado sozinho no próximo build ou ao conectar um aparelho.";
 "Rescan" = "Reescanear";
+"Search apps" = "Buscar apps";
 "Search processes (⌥M)" = "Buscar processo (⌥M)";
 "Show all (+%ld)" = "Mostrar todas (+%ld)";
 "Show each port" = "Ver cada porta";
@@ -159,6 +171,8 @@
 "Tool cleanup ran on %@ of caches." = "A limpeza das ferramentas rodou em %@ de caches.";
 "Trash emptied." = "Lixeira esvaziada.";
 "Unavailable simulators" = "Simuladores indisponíveis";
+"Uninstall (%@)" = "Desinstalar (%@)";
+"Uninstalling…" = "Desinstalando…";
 "Unused simulators" = "Simuladores parados";
 "View" = "Visualização";
 "Wired" = "Fixa";
@@ -166,8 +180,11 @@
 "Xcode Previews" = "Previews do Xcode";
 "Xcode and iOS" = "Xcode e iOS";
 "Xcode open" = "Xcode aberto";
+"app" = "app";
+"app data" = "dados do app";
 "app logs and crash reports" = "logs de apps e crash reports";
 "app open" = "app aberto";
+"cache" = "cache";
 "cache · the app rebuilds it on launch" = "cache · o app recria ao abrir";
 "case" = "caixa";
 "charging" = "carregando";
@@ -189,6 +206,8 @@
 "idle for %ld days" = "parado há %ld dias";
 "installer" = "instalador";
 "load" = "load";
+"login item" = "item de login";
+"logs" = "logs";
 "low" = "baixo";
 "macOS is throttling. %@ at %ld%% CPU." = "macOS reduzindo desempenho. %@ em %ld%% de CPU.";
 "medium" = "médio";
@@ -198,10 +217,12 @@
 "node_modules, Pods and builds of repos with no recent commit. An install brings them back." = "node_modules, Pods e builds de repos sem commit recente. Volta com um install.";
 "npx playwright install downloads them again" = "o npx playwright install baixa de novo";
 "ok" = "ok";
+"open" = "aberto";
 "orphans" = "órfãos";
 "packages downloaded by Bun" = "pacotes baixados pelo Bun";
 "packages downloaded by Yarn" = "pacotes baixados pelo Yarn";
 "packages downloaded by npm" = "pacotes baixados pelo npm";
+"personal data" = "dados pessoais";
 "pids %@" = "pids %@";
 "pids %@ · %ld%% CPU" = "pids %@ · %ld%% CPU";
 "plugged in" = "tomada";
@@ -210,6 +231,7 @@
 "removes only packages no project uses (pnpm store prune)" = "remove só pacotes que nenhum projeto usa (pnpm store prune)";
 "review" = "revisar";
 "running" = "ligado";
+"settings" = "ajustes";
 "simulators used by SwiftUI Previews" = "simuladores de SwiftUI Previews";
 "temporary downloads" = "downloads temporários";
 "the next build downloads everything again (slow)" = "o próximo build baixa tudo de novo (lento)";
@@ -217,8 +239,11 @@
 "tool command" = "comando da ferramenta";
 "touched today" = "mexido hoje";
 "used %@ · deletes the emulator's apps and data" = "usado %@ · apaga apps e dados do emulador";
+"used %ld days ago" = "usado há %ld dias";
 "used by AVD" = "em uso por AVD";
 "used by an AVD" = "usada por um AVD";
+"used today" = "usado hoje";
+"window state" = "estado de janelas";
 "yesterday" = "ontem";
 "· critical" = "· crítico";
 "· hot" = "· quente";

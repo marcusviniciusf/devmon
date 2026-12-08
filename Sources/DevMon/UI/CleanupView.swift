@@ -37,6 +37,9 @@ struct CleanupView: View {
     private var zoom: CGFloat { textSize.factor }
     @Environment(\.colorScheme) private var scheme
     @State private var collapsed: Set<CleanCategory> = []
+    enum Tab: Hashable { case cleanup, apps }
+    // `-cleanupTab apps` opens on the Apps tab (screenshots).
+    @State private var tab: Tab = UserDefaults.standard.string(forKey: "cleanupTab") == "apps" ? .apps : .cleanup
     private var t: Theme { Theme.resolve(themeID, systemDark: scheme == .dark) }
 
     var body: some View {
@@ -45,6 +48,7 @@ struct CleanupView: View {
             Divider().overlay(t.line)
             if let msg = store.cleanResult { resultBanner(msg) }
             ScrollView {
+                if tab == .apps { AppsView().padding(16 * zoom) } else {
                 VStack(spacing: 10 * zoom) {
                     if store.cleanItems.isEmpty {
                         Text(store.cleanScanning ? L("Looking for what can be cleaned…") : L("Nothing to clean."))
@@ -57,6 +61,7 @@ struct CleanupView: View {
                     footnote
                 }
                 .padding(16 * zoom)
+                }
             }
         }
         .frame(minWidth: 560 * zoom, minHeight: 420 * zoom)
@@ -72,19 +77,30 @@ struct CleanupView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12 * zoom) {
-            VStack(alignment: .leading, spacing: 2 * zoom) {
-                Text(L("Cleanup")).font(.system(size: 18 * zoom, weight: .semibold))
+            VStack(alignment: .leading, spacing: 4 * zoom) {
+                Segmented(options: [(Tab.cleanup, L("Cleanup")), (Tab.apps, L("Apps"))], selection: $tab)
                 HStack(spacing: 4 * zoom) {
-                    if store.cleanScanning { ProgressView().controlSize(.small).scaleEffect(0.7) }
-                    Text(summary).foregroundStyle(t.muted)
+                    if tab == .cleanup && store.cleanScanning { ProgressView().controlSize(.small).scaleEffect(0.7) }
+                    Text(tab == .cleanup ? summary : appsSummary).foregroundStyle(t.muted)
                 }
             }
             Spacer()
-            Button { store.scanCleanup() } label: { Label(L("Rescan"), systemImage: "arrow.clockwise") }
-                .buttonStyle(.plain).foregroundStyle(t.muted).disabled(store.cleanScanning)
-            primaryButton
+            if tab == .cleanup {
+                Button { store.scanCleanup() } label: { Label(L("Rescan"), systemImage: "arrow.clockwise") }
+                    .buttonStyle(.plain).foregroundStyle(t.muted).disabled(store.cleanScanning)
+                primaryButton
+            } else {
+                Button { store.scanApps() } label: { Label(L("Rescan"), systemImage: "arrow.clockwise") }
+                    .buttonStyle(.plain).foregroundStyle(t.muted).disabled(store.appsScanning)
+            }
         }
         .padding(.horizontal, 16 * zoom).padding(.top, 30 * zoom).padding(.bottom, 12 * zoom)
+    }
+
+    private var appsSummary: String {
+        let apps = store.installedApps
+        if apps.isEmpty { return store.appsScanning ? L("Measuring apps…") : "" }
+        return L("%ld apps · %@", apps.count, Format.bytes(apps.reduce(0) { $0 + $1.total }))
     }
 
     private var summary: String {
