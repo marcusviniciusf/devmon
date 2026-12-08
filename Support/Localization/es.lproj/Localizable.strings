@@ -4,11 +4,13 @@
 "%@ found · %@ free on disk" = "%@ encontrados · %@ libres en el disco";
 "%@ free" = "%@ libres";
 "%@ free. Dev caches add up to %@." = "%@ libres. Las cachés de desarrollo suman %@.";
+"%@ may be stuck" = "%@ podría estar colgado";
 "%@ moved to the Trash. The space comes back when you empty the Trash." = "%@ movidos a la Papelera. El espacio vuelve al vaciar la Papelera.";
 "%@ of %@" = "%@ de %@";
 "%@ of safe items already selected" = "%@ de elementos seguros ya marcados";
 "%@ quit." = "%@ cerrado.";
 "%@ uses %@." = "%@ usa %@.";
+"%@ uses %ld%% CPU." = "%@ usa %ld%% de CPU.";
 "%@ · up %@" = "%@ · activo hace %@";
 "%@, %ld ports" = "%@, %ld puertos";
 "%ld cycles" = "%ld ciclos";
@@ -26,9 +28,11 @@
 "%ld transform caches" = "%ld cachés de transformación";
 "%ld unused for over 60 days · deletes the apps and data in each" = "%ld sin uso hace más de 60 días · borra las apps y datos de cada uno";
 "%ld versions · keeps the newest" = "%ld versiones · conserva la más reciente";
+"%ld%% CPU for %@ without a break." = "%ld%% de CPU durante %@ sin pausa.";
 "+%ld smaller" = "+%ld más pequeños";
 "100%% = 1 core. Bar = share of all %ld cores." = "100%% = 1 núcleo. Barra = parte de los %ld núcleos.";
 "Agents" = "Agentes";
+"Alert when CPU stays above" = "Alertar cuando la CPU pase de";
 "All" = "Todos";
 "Android Emulator" = "Emulador Android";
 "Android SDK cache" = "Caché del Android SDK";
@@ -36,6 +40,8 @@
 "Apps" = "Apps";
 "Automatic" = "Automático";
 "Bar = share of the %@ of RAM. Red above 25%%." = "Barra = parte de los %@ de RAM. Rojo por encima del 25%%.";
+"CPU alerts" = "Alertas de CPU";
+"CPU at %ld%% for %@" = "CPU al %ld%% durante %@";
 "Cache" = "Caché";
 "Caches of closed apps, and logs. Open apps are left out." = "Cachés de apps cerradas y logs. Las apps abiertas quedan fuera.";
 "Cancel" = "Cancelar";

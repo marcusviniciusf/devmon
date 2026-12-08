@@ -32,6 +32,8 @@ struct PopoverView: View {
     @AppStorage("textSize") private var textSize: TextSize = .standard
     private var zoom: CGFloat { textSize.factor }
     @AppStorage("language") private var language = AppLanguage.system.rawValue
+    @AppStorage("cpuAlerts") private var cpuAlerts = true
+    @AppStorage("cpuAlertLine") private var cpuAlertLine = 85
     @State private var contentHeight: CGFloat = 0
     @State private var devTab: DevTab = .ports
     // `-expand <name>` launch argument pre-opens a row (used for screenshots).
@@ -131,6 +133,14 @@ struct PopoverView: View {
             Picker(L("Language"), selection: $language) {
                 ForEach(AppLanguage.allCases) { Text($0.label).tag($0.rawValue) }
             }
+            Toggle(L("CPU alerts"), isOn: Binding(get: { cpuAlerts }, set: { on in
+                cpuAlerts = on
+                if on { store.cpuAlerts?.requestPermission() }
+            }))
+            Picker(L("Alert when CPU stays above"), selection: $cpuAlertLine) {
+                ForEach(CPUAlerts.lines, id: \.self) { Text(verbatim: "\($0)%").tag($0) }
+            }
+            .disabled(!cpuAlerts)
             Button(L("Open cleanup…")) { openCleanup() }
             // SMAppService.status is an XPC call; read it once, not on every render.
             Toggle(L("Open at login"), isOn: Binding(
@@ -792,4 +802,5 @@ struct MutedIcon: LabelStyle {
 
 extension Notification.Name {
     static let devmonFocusSearch = Notification.Name("devmonFocusSearch")
+    static let devmonShowPopover = Notification.Name("devmonShowPopover")
 }

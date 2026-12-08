@@ -46,6 +46,9 @@ final class Store: ObservableObject {
     @Published var resolvedMessage: String?
     @Published var caffeinated = false
     @Published var popoverOpen = false { didSet { reschedule() } }
+    /// The whole Mac has stayed over the CPU alert line for the full window; the menu bar turns the number orange.
+    @Published var cpuHot = false
+    private(set) var cpuAlerts: CPUAlerts?
 
     private let systemSampler = SystemSampler()
     private let processSampler = ProcessSampler()
@@ -65,6 +68,9 @@ final class Store: ObservableObject {
 
     init() {
         if Self.isDemo { loadDemo(); return }   // no sampling, no timers
+        cpuAlerts = CPUAlerts()
+        cpuAlerts?.onQuit = { [weak self] pids in self?.terminate(pids: pids, force: false) }
+        cpuAlerts?.onOpen = { NotificationCenter.default.post(name: .devmonShowPopover, object: nil) }
         tickFast()
         tickSlow()
         tickVerySlow()
@@ -124,6 +130,7 @@ final class Store: ObservableObject {
                 self.orphans = self.orphansOutsideAgents(self.orphans)
                 self.rebuildPortGroups()
                 self.recomputeInsight()
+                self.checkCPU()
             }
         }
     }
@@ -365,12 +372,51 @@ final class Store: ObservableObject {
         return byName.map { AppRow(name: $0.key, pids: $0.value.pids, rss: $0.value.rss, cpu: $0.value.cpu) }
     }
 
+    // MARK: CPU alerts
+
+    /// Runtimes whose name says nothing: blame the script and project instead.
+    nonisolated static let generic: Set<String> = ["node", "java", "python3", "ruby", "bun", "deno"]
+
+    private func checkCPU() {
+        guard let alerts = cpuAlerts else { return }
+        let culprits = apps.sorted { $0.cpu > $1.cpu }.prefix(1).map { a -> (name: String, pids: [pid_t], cpu: Double) in
+            let mine = Set(a.pids)
+            if Self.generic.contains(a.name), let top = procs.filter({ mine.contains($0.pid) }).max(by: { $0.cpu < $1.cpu }) {
+                return (blame(top), [top.pid], top.cpu)
+            }
+            return (a.name, a.pids, a.cpu)
+        }
+        cpuHot = alerts.check(total: system.cpuUsage, procs: procs, culprits: Array(culprits)) { a in
+            switch a.kind {
+            case .system:
+                return (L("CPU at %ld%% for %@", Int(a.total), Self.short(a.since)),
+                        L("%@ uses %ld%% CPU.", a.culprit, Int(a.cpu)))
+            case .stuck:
+                let who = procs.first { $0.pid == a.pids.first }.map(blame) ?? a.culprit
+                return (L("%@ may be stuck", who),
+                        L("%ld%% CPU for %@ without a break.", Int(a.cpu), Self.short(a.since)))
+            }
+        }
+    }
+
+    /// "jest-worker (acme-web · Claude Code)": what runs, where, and which agent session started it.
+    private func blame(_ p: ProcInfo) -> String {
+        let what = Self.generic.contains(p.name) ? Self.describe(p, args: ProcessSampler.arguments(p.pid)) : p.name
+        var place: [String] = []
+        if let proj = projects.first(where: { $0.procs.contains { $0.pid == p.pid } })?.name { place.append(proj) }
+        if let agent = agents.first(where: { $0.pids.contains(p.pid) }) { place.append(agent.title ?? agent.harness) }
+        return place.isEmpty ? what : "\(what) (\(place.joined(separator: " · ")))"
+    }
+
+    nonisolated static func short(_ seconds: TimeInterval) -> String {
+        seconds < 60 ? "\(Int(seconds))s" : Format.duration(seconds)
+    }
+
     func recomputeInsight() {
         let s = system
         // "node" or "java" summed across every repo is not one thing you can safely kill.
         // For generic runtimes, point at the heaviest project instead.
-        let generic: Set<String> = ["node", "java", "python3", "ruby", "bun", "deno"]
-        var topMem = apps.filter { !generic.contains($0.name) }.max { $0.rss < $1.rss }
+        var topMem = apps.filter { !Self.generic.contains($0.name) }.max { $0.rss < $1.rss }
         if let proj = projects.first, proj.rss > (topMem?.rss ?? 0) {
             topMem = AppRow(name: proj.name, pids: proj.procs.map(\.pid), rss: proj.rss, cpu: proj.cpu)
         }
