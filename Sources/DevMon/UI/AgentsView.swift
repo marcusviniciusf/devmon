@@ -6,10 +6,14 @@ struct AgentsCard: View {
     @Environment(\.zoom) private var zoom
     @Environment(\.theme) private var t
     // `-expandAgent <title or harness>` opens a session on launch (screenshots).
-    @State private var expanded: Set<pid_t> = []
+    // Keyed by session, not pid: T3 Code relaunches the `claude` process every turn.
+    @State private var expanded: Set<String> = []
     @State private var showLeftovers = UserDefaults.standard.bool(forKey: "showLeftovers")
+    @State private var showAll = false
+    private let visible = 4
 
     var body: some View {
+        let sessions = store.agentSessions
         Card(padding: 10) {
             HStack {
                 Text(L("Agents")).foregroundStyle(t.muted)
@@ -17,28 +21,57 @@ struct AgentsCard: View {
                 Text(summary).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).monospacedDigit()
             }
             .padding(.bottom, 2 * zoom)
-            if store.agents.isEmpty {
+            // Left-behind processes first: they are the part you act on.
+            if !store.leftovers.isEmpty { leftoversSection }
+            if sessions.isEmpty {
                 Text(L("No agent sessions running")).foregroundStyle(t.muted).padding(.vertical, 4 * zoom)
             }
-            ForEach(store.agents) { sessionRow($0) }
-            if !store.leftovers.isEmpty { leftoversSection }
+            ForEach(sessions.prefix(showAll ? sessions.count : visible), id: \.key) { sessionRow($0) }
+            if sessions.count > visible {
+                Divider().overlay(t.line)
+                Button(showAll ? L("Show less") : L("Show all (+%ld)", sessions.count - visible)) {
+                    withAnimation(.easeOut(duration: 0.15)) { showAll.toggle() }
+                }
+                .buttonStyle(.plain).foregroundStyle(t.accent).font(.system(size: 11 * zoom)).padding(.vertical, 5 * zoom)
+            }
+            if !store.agentHelpers.isEmpty { helpersRow }
         }
     }
 
     private var summary: String {
-        let rss = store.agents.reduce(0) { $0 + $1.rss }
-        return store.agents.isEmpty ? "" : "\(L("%ld sessions", store.agents.count)) · \(Format.bytes(rss))"
+        let sessions = store.agentSessions
+        let rss = sessions.reduce(0) { $0 + $1.rss }
+        return sessions.isEmpty ? "" : "\(L("%ld sessions", sessions.count)) · \(Format.bytes(rss))"
+    }
+
+    /// Processes a host app starts with no saved history (T3 Code naming a chat, for example): one quiet line.
+    private var helpersRow: some View {
+        let helpers = store.agentHelpers
+        return VStack(spacing: 0) {
+            Divider().overlay(t.line)
+            HStack(spacing: 6 * zoom) {
+                Text(L("Helpers without history · %ld", helpers.count))
+                Spacer(minLength: 4 * zoom)
+                Text(Format.bytes(helpers.reduce(0) { $0 + $1.rss })).monospacedDigit()
+                ConfirmPill(label: L("Quit")) { store.terminate(pids: helpers.flatMap { $0.pids.reversed() }, force: false) }
+            }
+            .font(.system(size: 11 * zoom)).foregroundStyle(t.muted)
+            .padding(.vertical, 5 * zoom)
+            .contentShape(Rectangle())
+            .revealsActionsOnHover()
+            .help(L("Short-lived agent processes a host app starts, for example to name a chat. They keep no history."))
+        }
     }
 
     // MARK: Session
 
     private func sessionRow(_ s: AgentSession) -> some View {
-        let open = expanded.contains(s.pid)
+        let open = expanded.contains(s.key)
         return VStack(alignment: .leading, spacing: 2 * zoom) {
             Divider().overlay(t.line)
             KillableRow(confirmText: L("Stop this %@ session (%ld processes)?", s.harness, s.pids.count),
                         onKill: { store.terminate(pids: s.pids.reversed(), force: $0) }) {
-                Button { toggle(s.pid) } label: {
+                Button { toggle(s.key) } label: {
                     HStack(spacing: 6 * zoom) {
                         chevron(open: open)
                         Text(s.title ?? s.harness).lineLimit(1).truncationMode(.tail)
@@ -61,7 +94,7 @@ struct AgentsCard: View {
         }
         .padding(.bottom, 3 * zoom)
         .onAppear {
-            if let want = UserDefaults.standard.string(forKey: "expandAgent"), want == s.title || want == s.harness { expanded.insert(s.pid) }
+            if let want = UserDefaults.standard.string(forKey: "expandAgent"), want == s.title || want == s.harness { expanded.insert(s.key) }
         }
     }
 
@@ -71,7 +104,6 @@ struct AgentsCard: View {
         if let m = s.model { parts.append(m) }
         if let h = s.host { parts.append(h) }
         parts.append(Format.duration(Date().timeIntervalSince(s.startTime)))
-        if s.ephemeral { parts.append(L("no saved history")) }
         return parts.joined(separator: " · ")
     }
 
@@ -188,9 +220,9 @@ struct AgentsCard: View {
 
     // MARK: Bits
 
-    private func toggle(_ pid: pid_t) {
+    private func toggle(_ key: String) {
         withAnimation(.easeOut(duration: 0.15)) {
-            if expanded.contains(pid) { expanded.remove(pid) } else { expanded.insert(pid) }
+            if expanded.contains(key) { expanded.remove(key) } else { expanded.insert(key) }
         }
     }
 
@@ -213,12 +245,13 @@ struct AgentsSummaryRow: View {
     @Environment(\.theme) private var t
 
     var body: some View {
-        let rss = store.agents.reduce(0) { $0 + $1.rss }
+        let sessions = store.agentSessions
+        let rss = sessions.reduce(0) { $0 + $1.rss }
         let left = store.leftovers.reduce(0) { $0 + $1.count }
         Card(padding: 10) {
             HStack(spacing: 6 * zoom) {
                 Text(L("Agents")).frame(width: 58 * zoom, alignment: .leading)
-                Text("\(L("%ld sessions", store.agents.count)) · \(Format.bytes(rss))").foregroundStyle(t.muted).monospacedDigit()
+                Text("\(L("%ld sessions", sessions.count)) · \(Format.bytes(rss))").foregroundStyle(t.muted).monospacedDigit()
                 Spacer(minLength: 4 * zoom)
                 if left > 0 {
                     Label(L("%ld left behind", left), systemImage: "exclamationmark.triangle")

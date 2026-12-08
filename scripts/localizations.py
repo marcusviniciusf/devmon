@@ -21,6 +21,14 @@ HOW_ES = ("Nada se borra directamente: todo va a la Papelera, y el espacio solo 
 
 # key: (pt-BR, es)
 T = {
+"Clang module cache": ("Cache de módulos do Clang", "Caché de módulos de Clang"),
+"precompiled modules · rebuilt on the next build": ("módulos pré-compilados · recriados no próximo build", "módulos precompilados · se recrean en el próximo build"),
+"build running": ("build rodando", "build en marcha"),
+"Old Android NDKs": ("NDKs antigos do Android", "NDK antiguos de Android"),
+"%@ · keeps %@ · a project may pin an older one (ndkVersion)": ("%@ · mantém %@ · um projeto pode fixar uma mais antiga (ndkVersion)", "%@ · conserva %@ · un proyecto puede fijar una más antigua (ndkVersion)"),
+"%@ (web cache)": ("%@ (cache web)", "%@ (caché web)"),
+"Helpers without history · %ld": ("Auxiliares sem histórico · %ld", "Auxiliares sin historial · %ld"),
+"Short-lived agent processes a host app starts, for example to name a chat. They keep no history.": ("Processos curtos de agente que um app inicia, por exemplo para nomear um chat. Não guardam histórico.", "Procesos breves de agente que inicia una app, por ejemplo para nombrar un chat. No guardan historial."),
 "%@ ago": ("há %@", "hace %@"),
 "%ld left behind": ("%ld esquecidos", "%ld olvidados"),
 "%ld sessions": ("%ld sessões", "%ld sesiones"),
@@ -34,7 +42,6 @@ T = {
 "Stop this %@ session (%ld processes)?": ("Parar esta sessão do %@ (%ld processos)?", "¿Detener esta sesión de %@ (%ld procesos)?"),
 "The session loses this server's tools until it restarts it.": ("A sessão perde as ferramentas deste servidor até reiniciá-lo.", "La sesión pierde las herramientas de este servidor hasta que lo reinicie."),
 "Working in": ("Trabalhando em", "Trabajando en"),
-"no saved history": ("sem histórico salvo", "sin historial guardado"),
 "pids %@": ("pids %@", "pids %@"),
 "pids %@ · %ld%% CPU": ("pids %@ · %ld%% CPU", "pids %@ · %ld%% CPU"),
 "%@ (downloaded updates)": ("%@ (atualizações baixadas)", "%@ (actualizaciones descargadas)"),

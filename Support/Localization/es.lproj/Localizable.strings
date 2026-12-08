@@ -1,5 +1,6 @@
 /* Keys are the English UI text. Generated alongside the Swift sources. */
 "%@ (downloaded updates)" = "%@ (actualizaciones descargadas)";
+"%@ (web cache)" = "%@ (caché web)";
 "%@ ago" = "hace %@";
 "%@ found · %@ free on disk" = "%@ encontrados · %@ libres en el disco";
 "%@ free" = "%@ libres";
@@ -9,6 +10,7 @@
 "%@ of safe items already selected" = "%@ de elementos seguros ya marcados";
 "%@ quit." = "%@ cerrado.";
 "%@ uses %@." = "%@ usa %@.";
+"%@ · keeps %@ · a project may pin an older one (ndkVersion)" = "%@ · conserva %@ · un proyecto puede fijar una más antigua (ndkVersion)";
 "%@ · up %@" = "%@ · activo hace %@";
 "%@, %ld ports" = "%@, %ld puertos";
 "%ld cycles" = "%ld ciclos";
@@ -39,6 +41,7 @@
 "Cache" = "Caché";
 "Caches of closed apps, and logs. Open apps are left out." = "Cachés de apps cerradas y logs. Las apps abiertas quedan fuera.";
 "Cancel" = "Cancelar";
+"Clang module cache" = "Caché de módulos de Clang";
 "Clean %@" = "Limpiar %@";
 "Clean only this" = "Limpiar solo este";
 "Cleaning…" = "Limpiando…";
@@ -71,6 +74,7 @@
 "Gradle: old versions" = "Gradle: versiones antiguas";
 "Graphite" = "Grafito";
 "HOW_IT_WORKS" = "Nada se borra directamente: todo va a la Papelera, y el espacio solo vuelve cuando la vacías. pnpm, Homebrew y los simuladores usan el comando de limpieza de la propia herramienta. Los elementos de apps abiertas, emuladores encendidos y repos con un proceso en marcha nunca vienen marcados. Los proyectos solo vienen marcados tras 30 días sin commit ni checkout. Haz clic derecho en un elemento para no volver a sugerirlo.";
+"Helpers without history · %ld" = "Auxiliares sin historial · %ld";
 "Homebrew downloads" = "descargas de Homebrew";
 "How it works" = "Cómo funciona";
 "Image %@ %@" = "Imagen %@ %@";
@@ -107,6 +111,7 @@
 "Nothing to clean" = "Nada que limpiar";
 "Nothing to clean." = "Nada que limpiar.";
 "Old %@ DeviceSupport" = "%@ DeviceSupport antiguos";
+"Old Android NDKs" = "NDK antiguos de Android";
 "Old archives" = "Archives antiguos";
 "Open at login" = "Abrir al iniciar sesión";
 "Open cleanup" = "Ver limpieza";
@@ -134,6 +139,7 @@
 "Rebuilt on the next build or when a device connects." = "Se recrea en el próximo build o al conectar un dispositivo.";
 "Rescan" = "Volver a escanear";
 "Search processes (⌥M)" = "Buscar proceso (⌥M)";
+"Short-lived agent processes a host app starts, for example to name a chat. They keep no history." = "Procesos breves de agente que inicia una app, por ejemplo para nombrar un chat. No guardan historial.";
 "Show all (+%ld)" = "Mostrar todos (+%ld)";
 "Show each port" = "Ver cada puerto";
 "Show each process" = "Ver cada proceso";
@@ -168,6 +174,7 @@
 "Xcode open" = "Xcode abierto";
 "app logs and crash reports" = "logs de apps e informes de fallos";
 "app open" = "app abierta";
+"build running" = "build en marcha";
 "cache · the app rebuilds it on launch" = "caché · la app la recrea al abrir";
 "case" = "estuche";
 "charging" = "cargando";
@@ -194,7 +201,6 @@
 "medium" = "medio";
 "no AVD uses it · SDK Manager downloads it again" = "ningún AVD la usa · SDK Manager la descarga de nuevo";
 "no parent, no port · %@ ago" = "sin padre, sin puerto · hace %@";
-"no saved history" = "sin historial guardado";
 "node_modules, Pods and builds of repos with no recent commit. An install brings them back." = "node_modules, Pods y builds de repos sin commits recientes. Vuelven con un install.";
 "npx playwright install downloads them again" = "npx playwright install los descarga de nuevo";
 "ok" = "ok";
@@ -206,6 +212,7 @@
 "pids %@ · %ld%% CPU" = "pids %@ · %ld%% CPU";
 "plugged in" = "enchufado";
 "ports" = "puertos";
+"precompiled modules · rebuilt on the next build" = "módulos precompilados · se recrean en el próximo build";
 "process running" = "proceso en marcha";
 "removes only packages no project uses (pnpm store prune)" = "elimina solo los paquetes que ningún proyecto usa (pnpm store prune)";
 "review" = "revisar";
