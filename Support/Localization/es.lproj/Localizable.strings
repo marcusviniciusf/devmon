@@ -4,6 +4,8 @@
 "%@ found · %@ free on disk" = "%@ encontrados · %@ libres en el disco";
 "%@ free" = "%@ libres";
 "%@ free. Dev caches add up to %@." = "%@ libres. Las cachés de desarrollo suman %@.";
+"%@ in ~/Library" = "%@ en ~/Library";
+"%@ moved to the Trash (%@). The space comes back when you empty the Trash." = "%@ se movió a la Papelera (%@). El espacio vuelve cuando vacías la Papelera.";
 "%@ moved to the Trash. The space comes back when you empty the Trash." = "%@ movidos a la Papelera. El espacio vuelve al vaciar la Papelera.";
 "%@ of %@" = "%@ de %@";
 "%@ of safe items already selected" = "%@ de elementos seguros ya marcados";
@@ -11,6 +13,8 @@
 "%@ uses %@." = "%@ usa %@.";
 "%@ · up %@" = "%@ · activo hace %@";
 "%@, %ld ports" = "%@, %ld puertos";
+"%@: %@" = "%@: %@";
+"%ld apps · %@" = "%ld apps · %@";
 "%ld cycles" = "%ld ciclos";
 "%ld days ago" = "hace %ld días";
 "%ld folders · keeps the newest version" = "%ld carpetas · conserva la versión más reciente";
@@ -34,6 +38,7 @@
 "Android SDK cache" = "Caché del Android SDK";
 "App caches and logs" = "Cachés de apps y logs";
 "Apps" = "Apps";
+"Apps go to the Trash with their caches, logs and window state. Settings and app data are listed but not selected: tick them to remove everything. Homebrew apps are removed with brew uninstall --cask. Apple's apps are not listed." = "Las apps van a la Papelera con sus cachés, logs y estado de ventanas. Los ajustes y datos de la app aparecen, pero sin marcar: márcalos para borrar todo. Las apps de Homebrew se quitan con brew uninstall --cask. Las apps de Apple no aparecen.";
 "Automatic" = "Automático";
 "Bar = share of the %@ of RAM. Red above 25%%." = "Barra = parte de los %@ de RAM. Rojo por encima del 25%%.";
 "Cache" = "Caché";
@@ -47,9 +52,11 @@
 "Compressed" = "Comprimida";
 "Confirm" = "Confirmar";
 "Confirm: %ld items to the Trash" = "Confirmar: %ld elementos a la Papelera";
+"Confirm: move to the Trash" = "Confirmar: mover a la Papelera";
 "Copied" = "Copiado";
 "Copy diagnostics" = "Copiar diagnóstico";
 "Cores" = "Núcleos";
+"Could not move: %@" = "No se pudo mover: %@";
 "Couldn't empty the Trash: %@" = "No se pudo vaciar la Papelera: %@";
 "Default" = "Predeterminado";
 "Disk" = "Disco";
@@ -84,9 +91,11 @@
 "Light" = "Claro";
 "Listening on all network interfaces, so other devices on your network can reach it" = "Escuchando en todas las interfaces de red: otros dispositivos de tu red pueden acceder";
 "Logs" = "Logs";
+"Looking for installed apps…" = "Buscando apps instaladas…";
 "Looking for what can be cleaned…" = "Buscando qué se puede limpiar…";
 "MCP servers" = "Servidores MCP";
 "Mac is heating up" = "El Mac se está calentando";
+"Measuring apps…" = "Midiendo apps…";
 "Measuring folders…" = "Midiendo carpetas…";
 "Measuring…" = "Midiendo…";
 "Memory" = "Memoria";
@@ -97,6 +106,7 @@
 "Most memory" = "Más memoria";
 "Never suggest this item" = "No volver a sugerir este elemento";
 "No agent sessions running" = "Ninguna sesión de agente en marcha";
+"No apps found." = "No se encontraron apps.";
 "No dev ports listening" = "Ningún puerto de desarrollo en escucha";
 "No listening ports" = "Ningún puerto en escucha";
 "No orphan processes" = "Ningún proceso huérfano";
@@ -130,9 +140,11 @@
 "Quit DevMon" = "Salir de DevMon";
 "Quit all" = "Cerrar todos";
 "Quit everything in %@?" = "¿Cerrar todo en %@?";
+"Quit the app first" = "Cierra la app antes";
 "R" = "D";
 "Rebuilt on the next build or when a device connects." = "Se recrea en el próximo build o al conectar un dispositivo.";
 "Rescan" = "Volver a escanear";
+"Search apps" = "Buscar apps";
 "Search processes (⌥M)" = "Buscar proceso (⌥M)";
 "Show all (+%ld)" = "Mostrar todos (+%ld)";
 "Show each port" = "Ver cada puerto";
@@ -159,6 +171,8 @@
 "Tool cleanup ran on %@ of caches." = "La limpieza de las herramientas se ejecutó sobre %@ de cachés.";
 "Trash emptied." = "Papelera vaciada.";
 "Unavailable simulators" = "Simuladores no disponibles";
+"Uninstall (%@)" = "Desinstalar (%@)";
+"Uninstalling…" = "Desinstalando…";
 "Unused simulators" = "Simuladores sin uso";
 "View" = "Vista";
 "Wired" = "Fija";
@@ -166,8 +180,11 @@
 "Xcode Previews" = "Previews de Xcode";
 "Xcode and iOS" = "Xcode e iOS";
 "Xcode open" = "Xcode abierto";
+"app" = "app";
+"app data" = "datos de la app";
 "app logs and crash reports" = "logs de apps e informes de fallos";
 "app open" = "app abierta";
+"cache" = "caché";
 "cache · the app rebuilds it on launch" = "caché · la app la recrea al abrir";
 "case" = "estuche";
 "charging" = "cargando";
@@ -189,6 +206,8 @@
 "idle for %ld days" = "inactivo hace %ld días";
 "installer" = "instalador";
 "load" = "carga";
+"login item" = "ítem de inicio";
+"logs" = "logs";
 "low" = "bajo";
 "macOS is throttling. %@ at %ld%% CPU." = "macOS está reduciendo el rendimiento. %@ al %ld%% de CPU.";
 "medium" = "medio";
@@ -198,10 +217,12 @@
 "node_modules, Pods and builds of repos with no recent commit. An install brings them back." = "node_modules, Pods y builds de repos sin commits recientes. Vuelven con un install.";
 "npx playwright install downloads them again" = "npx playwright install los descarga de nuevo";
 "ok" = "ok";
+"open" = "abierta";
 "orphans" = "huérfanos";
 "packages downloaded by Bun" = "paquetes descargados por Bun";
 "packages downloaded by Yarn" = "paquetes descargados por Yarn";
 "packages downloaded by npm" = "paquetes descargados por npm";
+"personal data" = "datos personales";
 "pids %@" = "pids %@";
 "pids %@ · %ld%% CPU" = "pids %@ · %ld%% CPU";
 "plugged in" = "enchufado";
@@ -210,6 +231,7 @@
 "removes only packages no project uses (pnpm store prune)" = "elimina solo los paquetes que ningún proyecto usa (pnpm store prune)";
 "review" = "revisar";
 "running" = "encendido";
+"settings" = "ajustes";
 "simulators used by SwiftUI Previews" = "simuladores de SwiftUI Previews";
 "temporary downloads" = "descargas temporales";
 "the next build downloads everything again (slow)" = "el próximo build descarga todo de nuevo (lento)";
@@ -217,8 +239,11 @@
 "tool command" = "comando de la herramienta";
 "touched today" = "tocado hoy";
 "used %@ · deletes the emulator's apps and data" = "usado %@ · borra las apps y datos del emulador";
+"used %ld days ago" = "usada hace %ld días";
 "used by AVD" = "en uso por un AVD";
 "used by an AVD" = "usada por un AVD";
+"used today" = "usada hoy";
+"window state" = "estado de ventanas";
 "yesterday" = "ayer";
 "· critical" = "· crítico";
 "· hot" = "· caliente";

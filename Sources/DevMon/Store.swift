@@ -41,6 +41,9 @@ final class Store: ObservableObject {
     @Published var cleanResult: String?
     @Published var cleanFailed = false
     @Published var trashSize: Double?
+    @Published var installedApps: [InstalledApp] = []
+    @Published var appsScanning = false
+    @Published var uninstalling: String?   // path of the app being removed
     @Published var health = HealthSnapshot()
     @Published var insight: Insight?
     @Published var resolvedMessage: String?
@@ -246,6 +249,39 @@ final class Store: ObservableObject {
                 self.cleanResult = parts.joined(separator: " ")
                 self.cleanRunning = false
                 self.scanCleanup()
+            }
+        }
+    }
+
+    // MARK: Uninstall
+
+    func scanApps() {
+        guard !Self.isDemo, !appsScanning else { return }
+        appsScanning = true
+        DispatchQueue.global(qos: .utility).async {
+            let apps = Uninstaller.scan()
+            DispatchQueue.main.async {
+                self.installedApps = apps
+                self.appsScanning = false
+            }
+        }
+    }
+
+    func uninstall(_ app: InstalledApp, leftovers: [AppLeftover]) {
+        guard !Self.isDemo, uninstalling == nil else { return }
+        uninstalling = app.path
+        cleanResult = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let err = Uninstaller.uninstall(app, leftovers: leftovers)
+            let freed = app.appSize + leftovers.reduce(0) { $0 + $1.size }
+            let trash = Cleaner.trashSize()
+            DispatchQueue.main.async {
+                self.cleanFailed = err != nil
+                self.cleanResult = err.map { L("%@: %@", app.name, $0) }
+                    ?? L("%@ moved to the Trash (%@). The space comes back when you empty the Trash.", app.name, Format.bytes(freed))
+                self.uninstalling = nil
+                self.trashSize = trash
+                self.scanApps()
             }
         }
     }

@@ -67,6 +67,12 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Stale projects: `node_modules`, `Pods`, `build`, `.next`, `.expo` and `.turbo` in repos with no commit for 30 days.
 - Caches of closed apps, logs, and large old downloads.
 
+**Uninstall apps** (Apps tab in the cleanup window)
+- Every app in /Applications and ~/Applications with its size, last use, and what it keeps in ~/Library.
+- Caches, logs, window state and login items go with the app. Settings and app data are listed but not selected.
+- Everything goes to the Trash. Homebrew apps are removed with `brew uninstall --cask`. Open apps and Apple's apps can't be removed.
+- `DevMon --apps-report` prints the list without removing anything.
+
 **Health**
 - A keep-awake toggle (caffeinate), and the apps that prevent sleep.
 - Bluetooth battery levels for AirPods, keyboard and mouse.
