@@ -153,6 +153,16 @@ extension Store {
         ]
         cleanSelection = Set(cleanItems.filter { $0.preselect && $0.inUse == nil }.map(\.id))
         trashSize = 0
+        aiSpend = AISpend.decode("""
+        {"globalBudget": {"amount": 60, "period": "daily"}, "tools": [
+          {"id": "claude", "name": "Claude Code", "mode": "cost", "today": 31.4, "month": 402.7,
+           "chats": [{"name": "checkout redesign", "cost": 48.2}, {"name": "flaky e2e tests", "cost": 21.9}]},
+          {"id": "cursor", "name": "Cursor", "mode": "cost", "today": 6.85, "month": 118.3},
+          {"id": "opencode", "name": "OpenCode", "mode": "cost", "today": 2.1, "month": 37.6},
+          {"id": "codex", "name": "Codex", "mode": "quota", "quotas": [
+            {"id": "p", "label": "5h", "usedPercent": 62, "resetsAt": \(Int(now.timeIntervalSince1970) + 7800)},
+            {"id": "s", "label": "Weekly", "usedPercent": 18}]}]}
+        """)
         recomputeInsight()
     }
 }

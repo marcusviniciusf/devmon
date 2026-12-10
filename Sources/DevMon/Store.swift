@@ -45,7 +45,12 @@ final class Store: ObservableObject {
     @Published var insight: Insight?
     @Published var resolvedMessage: String?
     @Published var caffeinated = false
-    @Published var popoverOpen = false { didSet { reschedule() } }
+    @Published var popoverOpen = false { didSet { reschedule(); if popoverOpen { refreshAISpend(maxAge: 120) } } }
+    /// AI tools' spend from the `ai-usage` script; nil when the script is missing, failed, or the card is off.
+    @Published var aiSpend: AISpendReport?
+    let aiSpendScript = AISpend.locate()
+    private var aiSpendFetchedAt: Date?
+    private var aiSpendRunning = false
 
     private let systemSampler = SystemSampler()
     private let processSampler = ProcessSampler()
@@ -167,12 +172,36 @@ final class Store: ObservableObject {
         // du over node_modules is heavy (~15s, several cores): launch, every 2h, and when the window opens.
         if verySlowTicks % 24 == 0 { scanCleanup() }
         verySlowTicks += 1
+        refreshAISpend()
         DispatchQueue.global(qos: .background).async {
             let bt = HealthSampler.bluetooth()
             let ssd = HealthSampler.ssdOK()
             DispatchQueue.main.async {
                 self.health.bluetooth = bt
                 self.health.ssdOK = ssd
+            }
+        }
+    }
+
+    // MARK: AI spend
+
+    static var aiSpendEnabled: Bool { UserDefaults.standard.object(forKey: "aiSpend") as? Bool ?? true }
+
+    /// Runs the script every 5 minutes and when the popover opens on stale data. One run at a time:
+    /// a slow dashboard call must not stack runs.
+    func refreshAISpend(maxAge: TimeInterval = 0) {
+        guard !Self.isDemo, let script = aiSpendScript else { return }
+        guard Self.aiSpendEnabled else { aiSpend = nil; return }
+        if let at = aiSpendFetchedAt, Date().timeIntervalSince(at) < maxAge { return }
+        guard !aiSpendRunning else { return }
+        aiSpendRunning = true
+        DispatchQueue.global(qos: .utility).async {
+            let report = AISpend.collect(script: script)
+            DispatchQueue.main.async {
+                self.aiSpendRunning = false
+                self.aiSpendFetchedAt = Date()
+                // Keep the last good report when one run fails (a dashboard timeout, a locked database).
+                if let report, Self.aiSpendEnabled { self.aiSpend = report }
             }
         }
     }

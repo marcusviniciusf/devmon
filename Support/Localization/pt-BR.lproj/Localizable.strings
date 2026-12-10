@@ -7,6 +7,7 @@
 "%@ moved to the Trash. The space comes back when you empty the Trash." = "%@ movidos para a Lixeira. O espaço volta ao esvaziar a Lixeira.";
 "%@ of %@" = "%@ de %@";
 "%@ of safe items already selected" = "%@ de itens seguros já marcados";
+"%@ of the %@ daily budget" = "%@ do orçamento diário de %@";
 "%@ quit." = "%@ encerrado.";
 "%@ uses %@." = "%@ usa %@.";
 "%@ · up %@" = "%@ · ativo há %@";
@@ -28,6 +29,7 @@
 "%ld versions · keeps the newest" = "%ld versões · mantém a mais recente";
 "+%ld smaller" = "+%ld menores";
 "100%% = 1 core. Bar = share of all %ld cores." = "100%% = 1 núcleo. Barra = parte dos %ld núcleos.";
+"AI spend" = "Gasto com IA";
 "Agents" = "Agentes";
 "All" = "Todos";
 "Android Emulator" = "Emulador Android";
@@ -108,6 +110,7 @@
 "Nothing to clean." = "Nada para limpar.";
 "Old %@ DeviceSupport" = "%@ DeviceSupport antigos";
 "Old archives" = "Archives antigos";
+"Open AI Usage" = "Abrir o AI Usage";
 "Open at login" = "Abrir no login";
 "Open cleanup" = "Ver limpeza";
 "Open cleanup…" = "Abrir limpeza…";
@@ -208,11 +211,13 @@
 "ports" = "portas";
 "process running" = "processo rodando";
 "removes only packages no project uses (pnpm store prune)" = "remove só pacotes que nenhum projeto usa (pnpm store prune)";
+"resets in %@" = "renova em %@";
 "review" = "revisar";
 "running" = "ligado";
 "simulators used by SwiftUI Previews" = "simuladores de SwiftUI Previews";
 "temporary downloads" = "downloads temporários";
 "the next build downloads everything again (slow)" = "o próximo build baixa tudo de novo (lento)";
+"this month" = "no mês";
 "today" = "hoje";
 "tool command" = "comando da ferramenta";
 "touched today" = "mexido hoje";
