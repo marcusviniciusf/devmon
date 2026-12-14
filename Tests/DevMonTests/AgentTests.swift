@@ -151,6 +151,22 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(leftovers[0].rss, 16)
     }
 
+    func testSessionKeySurvivesProcessRelaunch() {
+        // T3 Code relaunches `claude --resume=<id>` every turn: new pid, same session.
+        let first = AgentSampler.sample(procs: [proc(200, 1, "claude")], ports: [],
+                                        lookups: lookups([200: ["claude", "--resume=abc"]])).sessions[0]
+        let next = AgentSampler.sample(procs: [proc(900, 1, "claude")], ports: [],
+                                       lookups: lookups([900: ["claude", "--resume=abc"]])).sessions[0]
+        XCTAssertNotEqual(first.pid, next.pid)
+        XCTAssertEqual(first.key, next.key)
+    }
+
+    func testHelpersAreFlagged() {
+        let s = AgentSampler.sample(procs: [proc(200, 1, "claude")], ports: [],
+                                    lookups: lookups([200: ["claude", "--no-session-persistence", "-p"]])).sessions[0]
+        XCTAssertTrue(s.ephemeral)
+    }
+
     func testClaudeSlug() {
         XCTAssertEqual(AgentTitles.slug("/Users/marcus.filho/Documents/veho"), "-Users-marcus-filho-Documents-veho")
     }

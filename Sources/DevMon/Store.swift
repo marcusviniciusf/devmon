@@ -34,6 +34,9 @@ final class Store: ObservableObject {
     @Published var orphans: [Orphan] = []
     @Published var agents: [AgentSession] = []
     @Published var leftovers: [AgentLeftover] = []
+    /// Sessions you started; helpers (no saved history) fold into one line.
+    var agentSessions: [AgentSession] { agents.filter { !$0.ephemeral } }
+    var agentHelpers: [AgentSession] { agents.filter(\.ephemeral) }
     @Published var cleanItems: [CleanItem] = []
     @Published var cleanSelection: Set<String> = []
     @Published var cleanScanning = false
