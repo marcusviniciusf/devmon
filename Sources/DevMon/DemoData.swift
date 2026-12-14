@@ -168,6 +168,38 @@ extension Store {
             {"id": "p", "label": "5 horas", "windowMins": 300, "usedPercent": 62, "resetsAt": \(Int(now.timeIntervalSince1970) + 7800)},
             {"id": "s", "label": "Semanal", "windowMins": 10080, "usedPercent": 18}]}]}
         """)
+        installedApps = demoApps(gb: gb, now: now)
         recomputeInsight()
+    }
+
+    /// Common apps, so the Apps page has rows to show. Icons come from the bundle when it exists on this Mac.
+    private func demoApps(gb: Double, now: Date) -> [InstalledApp] {
+        func app(_ name: String, _ id: String, _ version: String, _ size: Double, days: Int?, cask: String? = nil,
+                 running: Bool = false, _ leftovers: [(String, AppLeftover.Kind, Double)]) -> InstalledApp {
+            var a = InstalledApp(path: "/Applications/\(name).app", name: name, bundleID: id, version: version)
+            a.appSize = size * gb
+            a.lastUsed = days.map { now.addingTimeInterval(-Double($0) * 86_400) }
+            a.brewCask = cask
+            a.running = running
+            a.leftovers = leftovers.map { AppLeftover(path: "/Users/demo/Library/" + $0.0, kind: $0.1, size: $0.2 * gb) }
+            return a
+        }
+        return [
+            app("Android Studio", "com.google.android.studio", "2026.1", 3.2, days: 94, cask: "android-studio", [
+                ("Caches/Google/AndroidStudio2026.1", .cache, 1.9), ("Logs/Google/AndroidStudio2026.1", .log, 0.2),
+                ("Application Support/Google/AndroidStudio2026.1", .data, 0.6)]),
+            app("Slack", "com.tinyspeck.slackmacgap", "4.53.3", 0.5, days: 0, running: true, [
+                ("Application Support/Slack", .data, 1.6), ("Caches/com.tinyspeck.slackmacgap", .cache, 0.1)]),
+            app("Google Chrome", "com.google.Chrome", "159.0", 0.75, days: 0, running: true, [
+                ("Caches/Google/Chrome", .cache, 0.9), ("Application Support/Google/Chrome", .data, 2.1)]),
+            app("Cursor", "com.todesktop.230313mzl4w4u92", "3.32.2", 1.1, days: 2, cask: "cursor", running: true, [
+                ("Application Support/Cursor", .data, 6.8), ("Caches/com.todesktop.230313mzl4w4u92", .cache, 0.3),
+                ("Logs/Cursor", .log, 0.05)]),
+            app("LocalSend", "org.localsend.localsendApp", "1.18.2", 0.14, days: 34, cask: "localsend", [
+                ("Containers/org.localsend.localsendApp", .data, 0.0001)]),
+            app("zoom.us", "us.zoom.xos", "7.2.5", 0.86, days: nil, [
+                ("Caches/us.zoom.xos", .cache, 0.05), ("Logs/zoom.us", .log, 0.01),
+                ("Saved Application State/us.zoom.xos.savedState", .state, 0.001)]),
+        ].sorted { $0.total > $1.total }
     }
 }

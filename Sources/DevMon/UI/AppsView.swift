@@ -41,11 +41,13 @@ struct AppsView: View {
         }
         .onAppear { if store.installedApps.isEmpty { store.scanApps() } }
         // Screenshot hook: `-expandApp <name>` opens that app's row once the scan lists it.
-        .onChange(of: store.installedApps.count) {
-            if let name = UserDefaults.standard.string(forKey: "expandApp"), expanded == nil {
-                expanded = store.installedApps.first { $0.name == name }?.id
-            }
-        }
+        .onAppear(perform: expandFromLaunchArgument)
+        .onChange(of: store.installedApps.count) { expandFromLaunchArgument() }
+    }
+
+    private func expandFromLaunchArgument() {
+        guard expanded == nil, let name = UserDefaults.standard.string(forKey: "expandApp") else { return }
+        expanded = store.installedApps.first { $0.name == name }?.id
     }
 
     private func selected(_ app: InstalledApp) -> Set<String> {
