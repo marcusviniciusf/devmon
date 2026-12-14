@@ -1,16 +1,20 @@
 /* Keys are the English UI text. Generated alongside the Swift sources. */
 "%@ (downloaded updates)" = "%@ (atualizações baixadas)";
+"%@ (web cache)" = "%@ (cache web)";
 "%@ ago" = "há %@";
 "%@ found · %@ free on disk" = "%@ encontrados · %@ livres no disco";
 "%@ free" = "%@ livres";
 "%@ free. Dev caches add up to %@." = "%@ livres. Caches de dev somam %@.";
 "%@ in ~/Library" = "%@ em ~/Library";
+"%@ may be stuck" = "%@ pode estar travado";
 "%@ moved to the Trash (%@). The space comes back when you empty the Trash." = "%@ foi para a Lixeira (%@). O espaço volta quando você esvaziar a Lixeira.";
 "%@ moved to the Trash. The space comes back when you empty the Trash." = "%@ movidos para a Lixeira. O espaço volta ao esvaziar a Lixeira.";
 "%@ of %@" = "%@ de %@";
 "%@ of safe items already selected" = "%@ de itens seguros já marcados";
 "%@ quit." = "%@ encerrado.";
 "%@ uses %@." = "%@ usa %@.";
+"%@ uses %ld%% CPU." = "%@ usa %ld%% de CPU.";
+"%@ · keeps %@ · a project may pin an older one (ndkVersion)" = "%@ · mantém %@ · um projeto pode fixar uma mais antiga (ndkVersion)";
 "%@ · up %@" = "%@ · ativo há %@";
 "%@, %ld ports" = "%@, %ld portas";
 "%@: %@" = "%@: %@";
@@ -30,9 +34,11 @@
 "%ld transform caches" = "%ld caches de transformação";
 "%ld unused for over 60 days · deletes the apps and data in each" = "%ld sem uso há mais de 60 dias · apaga apps e dados de cada um";
 "%ld versions · keeps the newest" = "%ld versões · mantém a mais recente";
+"%ld%% CPU for %@ without a break." = "%ld%% de CPU há %@ sem parar.";
 "+%ld smaller" = "+%ld menores";
 "100%% = 1 core. Bar = share of all %ld cores." = "100%% = 1 núcleo. Barra = parte dos %ld núcleos.";
 "Agents" = "Agentes";
+"Alert when CPU stays above" = "Alertar quando a CPU passar de";
 "All" = "Todos";
 "Android Emulator" = "Emulador Android";
 "Android SDK cache" = "Cache do Android SDK";
@@ -41,9 +47,12 @@
 "Apps go to the Trash with their caches, logs and window state. Settings and app data are listed but not selected: tick them to remove everything. Homebrew apps are removed with brew uninstall --cask. Apple's apps are not listed." = "Os apps vão para a Lixeira com seus caches, logs e estado de janelas. Ajustes e dados do app aparecem, mas desmarcados: marque para remover tudo. Apps do Homebrew são removidos com brew uninstall --cask. Apps da Apple não aparecem.";
 "Automatic" = "Automático";
 "Bar = share of the %@ of RAM. Red above 25%%." = "Barra = parte dos %@ de RAM. Vermelho acima de 25%%.";
+"CPU alerts" = "Alertas de CPU";
+"CPU at %ld%% for %@" = "CPU em %ld%% há %@";
 "Cache" = "Cache";
 "Caches of closed apps, and logs. Open apps are left out." = "Caches de apps fechados e logs. Apps abertos ficam de fora.";
 "Cancel" = "Cancelar";
+"Clang module cache" = "Cache de módulos do Clang";
 "Clean %@" = "Limpar %@";
 "Clean only this" = "Limpar só este";
 "Cleaning…" = "Limpando…";
@@ -78,6 +87,7 @@
 "Gradle: old versions" = "Gradle: versões antigas";
 "Graphite" = "Grafite";
 "HOW_IT_WORKS" = "Nada é apagado direto: tudo vai para a Lixeira, e o espaço só volta quando você esvazia. pnpm, Homebrew e simuladores usam o comando de limpeza da própria ferramenta. Itens de apps abertos, emuladores ligados e repos com processo rodando não vêm marcados. Projetos só vêm marcados depois de 30 dias sem commit ou checkout. Clique com o botão direito num item para nunca mais sugerir.";
+"Helpers without history · %ld" = "Auxiliares sem histórico · %ld";
 "Homebrew downloads" = "downloads do Homebrew";
 "How it works" = "Como funciona";
 "Image %@ %@" = "Imagem %@ %@";
@@ -117,6 +127,7 @@
 "Nothing to clean" = "Nada para limpar";
 "Nothing to clean." = "Nada para limpar.";
 "Old %@ DeviceSupport" = "%@ DeviceSupport antigos";
+"Old Android NDKs" = "NDKs antigos do Android";
 "Old archives" = "Archives antigos";
 "Open at login" = "Abrir no login";
 "Open cleanup" = "Ver limpeza";
@@ -146,6 +157,7 @@
 "Rescan" = "Reescanear";
 "Search apps" = "Buscar apps";
 "Search processes (⌥M)" = "Buscar processo (⌥M)";
+"Short-lived agent processes a host app starts, for example to name a chat. They keep no history." = "Processos curtos de agente que um app inicia, por exemplo para nomear um chat. Não guardam histórico.";
 "Show all (+%ld)" = "Mostrar todas (+%ld)";
 "Show each port" = "Ver cada porta";
 "Show each process" = "Ver cada processo";
@@ -184,6 +196,7 @@
 "app data" = "dados do app";
 "app logs and crash reports" = "logs de apps e crash reports";
 "app open" = "app aberto";
+"build running" = "build rodando";
 "cache" = "cache";
 "cache · the app rebuilds it on launch" = "cache · o app recria ao abrir";
 "case" = "caixa";
@@ -213,7 +226,6 @@
 "medium" = "médio";
 "no AVD uses it · SDK Manager downloads it again" = "nenhum AVD usa · o SDK Manager baixa de novo";
 "no parent, no port · %@ ago" = "sem pai, sem porta · há %@";
-"no saved history" = "sem histórico salvo";
 "node_modules, Pods and builds of repos with no recent commit. An install brings them back." = "node_modules, Pods e builds de repos sem commit recente. Volta com um install.";
 "npx playwright install downloads them again" = "o npx playwright install baixa de novo";
 "ok" = "ok";
@@ -227,6 +239,7 @@
 "pids %@ · %ld%% CPU" = "pids %@ · %ld%% CPU";
 "plugged in" = "tomada";
 "ports" = "portas";
+"precompiled modules · rebuilt on the next build" = "módulos pré-compilados · recriados no próximo build";
 "process running" = "processo rodando";
 "removes only packages no project uses (pnpm store prune)" = "remove só pacotes que nenhum projeto usa (pnpm store prune)";
 "review" = "revisar";

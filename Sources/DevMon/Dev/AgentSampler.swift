@@ -10,9 +10,9 @@ struct AgentSession: Identifiable, Hashable {
     let host: String?            // app that launched it: "T3 Code (Beta)", "Terminal"
     let home: String             // project or folder the session opened in
     let homePath: String
-    let sessionID: String?
+    var sessionID: String?
     let ephemeral: Bool          // --no-session-persistence: a helper with no history
-    let startTime: Date
+    var startTime: Date          // when the session began; the process can be much younger (T3 relaunches it each turn)
     var work: [AgentWork]        // projects its commands run in, heaviest first
     var mcps: [AgentChild]       // MCP servers, heaviest first
     var pids: [pid_t]            // the whole tree, session first
@@ -20,6 +20,8 @@ struct AgentSession: Identifiable, Hashable {
     var rss: Double
     var cpu: Double
     var id: pid_t { pid }
+    /// Survives the harness restarting its process between turns, unlike `pid`.
+    var key: String { sessionID.map { "\(harness)|\($0)" } ?? "\(harness)|\(pid)" }
 }
 
 /// Commands a session runs inside one project.
@@ -325,12 +327,13 @@ enum AgentSampler {
 /// Reads session titles from the harness's own history files. Incremental: each tick reads only the bytes
 /// appended since the last one, so a 20 MB transcript costs one full read, then a few KB per tick.
 final class AgentTitles {
-    private struct Cursor { var offset: UInt64; var title: String?; var prompt: String? }
+    private struct Cursor { var offset: UInt64; var title: String?; var prompt: String?; var created: Date? }
     private var cursors: [String: Cursor] = [:]
 
+    /// Fills title, session id and real start time from the transcript.
     /// Claude Code keeps `~/.claude/projects/<cwd with every non-alphanumeric char as "-">/<session id>.jsonl`.
-    func title(for s: AgentSession) -> String? {
-        guard s.harness == "Claude Code", !s.ephemeral else { return nil }
+    func resolve(_ s: inout AgentSession) {
+        guard s.harness == "Claude Code", !s.ephemeral else { return }
         let dir = NSHomeDirectory() + "/.claude/projects/" + Self.slug(s.homePath)
         let file: String
         if let id = s.sessionID {
@@ -338,9 +341,12 @@ final class AgentTitles {
         } else if let newest = Self.newestTranscript(in: dir, since: s.startTime) {
             file = newest
         } else {
-            return nil
+            return
         }
-        return read(file)
+        guard let c = read(file) else { return }
+        s.title = c.title ?? c.prompt
+        s.sessionID = s.sessionID ?? ((file as NSString).lastPathComponent as NSString).deletingPathExtension
+        if let born = c.created, born < s.startTime { s.startTime = born }
     }
 
     static func slug(_ path: String) -> String {
@@ -359,13 +365,14 @@ final class AgentTitles {
         return best?.0
     }
 
-    private func read(_ file: String) -> String? {
+    private func read(_ file: String) -> Cursor? {
         guard let h = FileHandle(forReadingAtPath: file) else { return nil }
         defer { try? h.close() }
         var c = cursors[file] ?? Cursor(offset: 0)
         let size = (try? h.seekToEnd()) ?? 0
         if size < c.offset { c = Cursor(offset: 0) }   // rewritten
-        guard size > c.offset else { return c.title ?? c.prompt }
+        if c.created == nil { c.created = (try? FileManager.default.attributesOfItem(atPath: file))?[.creationDate] as? Date }
+        guard size > c.offset else { cursors[file] = c; return c }
         try? h.seek(toOffset: c.offset)
         // 4 MB at a time, and only whole lines: a half-written line is read again next tick.
         while true {
@@ -376,7 +383,7 @@ final class AgentTitles {
             try? h.seek(toOffset: c.offset)
         }
         cursors[file] = c
-        return c.title ?? c.prompt
+        return c
     }
 
     private static let markers: [(type: String, marker: Data, key: String, isTitle: Bool)] = [
@@ -420,7 +427,7 @@ final class AgentCache: @unchecked Sendable {   // confined to the sampler queue
             parent: { ProcessSampler.parent($0) }
         )
         var result = AgentSampler.sample(procs: procs, ports: ports, lookups: lookups)
-        for i in result.sessions.indices { result.sessions[i].title = titles.title(for: result.sessions[i]) }
+        for i in result.sessions.indices { titles.resolve(&result.sessions[i]) }
         return result
     }
 
