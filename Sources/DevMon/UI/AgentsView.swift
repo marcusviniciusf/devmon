@@ -205,26 +205,3 @@ struct AgentsCard: View {
             .frame(width: 8 * zoom)
     }
 }
-
-/// Compact mode: one line, so a glance tells you agents are running and what they cost.
-struct AgentsSummaryRow: View {
-    @EnvironmentObject var store: Store
-    @Environment(\.zoom) private var zoom
-    @Environment(\.theme) private var t
-
-    var body: some View {
-        let rss = store.agents.reduce(0) { $0 + $1.rss }
-        let left = store.leftovers.reduce(0) { $0 + $1.count }
-        Card(padding: 10) {
-            HStack(spacing: 6 * zoom) {
-                Text(L("Agents")).frame(width: 58 * zoom, alignment: .leading)
-                Text("\(L("%ld sessions", store.agents.count)) · \(Format.bytes(rss))").foregroundStyle(t.muted).monospacedDigit()
-                Spacer(minLength: 4 * zoom)
-                if left > 0 {
-                    Label(L("%ld left behind", left), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(t.warn).font(.system(size: 11 * zoom))
-                }
-            }
-        }
-    }
-}

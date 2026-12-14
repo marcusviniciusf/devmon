@@ -65,6 +65,15 @@ final class AISpendTests: XCTestCase {
         XCTAssertNil(AISpend.locate(env: [:], home: home, exists: { _ in false }))
     }
 
+    func testQuotaLabelsFollowDevMonsLanguageNotTheScripts() throws {
+        let quotas = try XCTUnwrap(AISpend.decode(sample)?.tools.first { $0.id == "codex" }?.quotas)
+        XCTAssertEqual(quotas.map(\.displayLabel), ["5h", "Weekly"])
+        let named = AITool.Quota(id: "x", label: "GPT-5 · 5 horas", usedPercent: 1, resetsAt: nil, windowMins: 300)
+        XCTAssertEqual(named.displayLabel, "GPT-5 · 5h")
+        let unknown = AITool.Quota(id: "x", label: "primary", usedPercent: 1, resetsAt: nil, windowMins: nil)
+        XCTAssertEqual(unknown.displayLabel, "primary")
+    }
+
     func testDollars() {
         // The decimal mark follows the UI language ("$4,20" in Portuguese).
         XCTAssertEqual(AISpend.dollars(4.2).replacingOccurrences(of: ",", with: "."), "$4.20")

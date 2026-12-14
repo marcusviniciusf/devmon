@@ -48,6 +48,9 @@ final class Store: ObservableObject {
     @Published var popoverOpen = false { didSet { reschedule(); if popoverOpen { refreshAISpend(maxAge: 120) } } }
     /// AI tools' spend from the `ai-usage` script; nil when the script is missing, failed, or the card is off.
     @Published var aiSpend: AISpendReport?
+    /// The last two minutes or so of CPU and memory use (0...1), oldest first, for the popover's sparklines.
+    @Published var cpuHistory: [Double] = []
+    @Published var memHistory: [Double] = []
     let aiSpendScript = AISpend.locate()
     private var aiSpendFetchedAt: Date?
     private var aiSpendRunning = false
@@ -107,7 +110,7 @@ final class Store: ObservableObject {
         guard wantProcs else {
             queue.async { [systemSampler] in
                 let sys = systemSampler.sample()
-                DispatchQueue.main.async { self.system = sys }
+                DispatchQueue.main.async { self.setSystem(sys) }
             }
             return
         }
@@ -120,7 +123,7 @@ final class Store: ObservableObject {
             let agents = agentCache.sample(procs: procs, ports: ports, projects: processSampler)
             DispatchQueue.main.async {
                 let energy = Dictionary(uniqueKeysWithValues: self.apps.compactMap { a in a.energy.map { (a.name, $0) } })
-                self.system = sys
+                self.setSystem(sys)
                 self.procs = procs
                 self.apps = apps.map { var a = $0; a.energy = energy[a.name]; return a }
                 self.projects = groups
@@ -181,6 +184,14 @@ final class Store: ObservableObject {
                 self.health.ssdOK = ssd
             }
         }
+    }
+
+    static let historyLength = 40
+
+    private func setSystem(_ sys: SystemSnapshot) {
+        system = sys
+        cpuHistory = Array((cpuHistory + [sys.cpuUsage]).suffix(Self.historyLength))
+        memHistory = Array((memHistory + [sys.memFraction]).suffix(Self.historyLength))
     }
 
     // MARK: AI spend

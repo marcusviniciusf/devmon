@@ -36,6 +36,8 @@ extension Store {
         s.netOut = 96_000
         s.uptime = 6 * 86_400 + 4 * 3600
         system = s
+        cpuHistory = (0..<Store.historyLength).map { i in 0.3 + 0.12 * sin(Double(i) / 3) + 0.05 * cos(Double(i) * 1.7) }
+        memHistory = (0..<Store.historyLength).map { i in 0.78 + 0.08 * Double(i) / Double(Store.historyLength) }
 
         let web = "/Users/demo/code/acme-web", mobile = "/Users/demo/code/acme-mobile", api = "/Users/demo/code/api-server"
         let emulator = proc(4101, "qemu-system-aarch64", "/", 6.2, 38)
@@ -160,8 +162,8 @@ extension Store {
           {"id": "cursor", "name": "Cursor", "mode": "cost", "today": 6.85, "month": 118.3},
           {"id": "opencode", "name": "OpenCode", "mode": "cost", "today": 2.1, "month": 37.6},
           {"id": "codex", "name": "Codex", "mode": "quota", "quotas": [
-            {"id": "p", "label": "5h", "usedPercent": 62, "resetsAt": \(Int(now.timeIntervalSince1970) + 7800)},
-            {"id": "s", "label": "Weekly", "usedPercent": 18}]}]}
+            {"id": "p", "label": "5 horas", "windowMins": 300, "usedPercent": 62, "resetsAt": \(Int(now.timeIntervalSince1970) + 7800)},
+            {"id": "s", "label": "Semanal", "windowMins": 10080, "usedPercent": 18}]}]}
         """)
         recomputeInsight()
     }

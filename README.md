@@ -9,7 +9,7 @@
 DevMon is a small, native macOS menu bar app for developers. It tells you why your Mac is slow, which project is eating memory, what is listening on port 3000, and where your disk went. You can fix all of it from the same place.
 
 <p align="center">
-  <img src="docs/screenshots/popover.png" width="320" alt="DevMon popover: CPU, memory and disk rings, processes by memory, listening ports and health">
+  <img src="docs/screenshots/popover.png" width="320" alt="DevMon popover: CPU, memory, disk and AI spend tiles, an alert, and the Summary tab">
   &nbsp;&nbsp;
   <img src="docs/screenshots/cleanup.png" width="460" alt="DevMon cleanup window with Xcode, Android and package caches grouped by category">
 </p>
@@ -32,7 +32,8 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 
 **At a glance**
 - CPU and memory in the menu bar. MEM turns orange, then red, under memory pressure.
-- CPU, memory and disk rings, plus load, swap, GPU and free space.
+- Four tiles at the top: CPU and memory with a two-minute sparkline, free disk space, and AI spend today (GPU when AI Usage is not installed). Click a tile to jump to what explains it.
+- One tab at a time, so the popover keeps one size: **Summary** (most memory, and a short "Worth a look" list), **Processes**, **Agents** and **Dev**. It reopens on the last tab.
 - An alert that names the process causing trouble, with a one-click fix.
 
 **Processes**
@@ -48,7 +49,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Expand a session to see its commands grouped by project, its MCP servers with their memory, and its ports. Stop the whole session, or one MCP server.
 - **Left behind by agents:** parentless processes still running in an agent worktree (`.claude/worktrees`, OpenCode, Cursor, Codex, T3). For example, a `jest-worker` holding 375 MB for 5 days after its session ended.
 - Claude Code session names come from its own history in `~/.claude/projects`. DevMon reads only the bytes added since the last check.
-- The card appears only while an agent is running or left something behind. Compact mode shows a one-line summary.
+- The card appears only while an agent is running or left something behind.
 
 **AI spend** (needs [AI Usage](#ai-spend))
 - What Claude Code, Cursor, OpenCode and other AI tools cost today and this month, and how much of Codex's 5-hour and weekly quotas is used.
@@ -74,20 +75,18 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Caches of closed apps, logs, and large old downloads.
 
 **Health**
-- A keep-awake toggle (caffeinate), and the apps that prevent sleep.
-- Bluetooth battery levels for AirPods, keyboard and mouse.
-- Battery cycles and health, SSD SMART status, thermal state.
+- The footer holds a keep-awake toggle (caffeinate), battery, SSD SMART status and thermal state. Hover the battery for cycles and health.
+- Apps that prevent sleep, and AirPods, keyboards or mice at 15% or less, show under **Worth a look**.
 
 **Make it yours**
-- Three view modes: Compact, Standard, and Full, which adds per-core load and a memory breakdown.
 - Four text sizes. The whole layout scales with the text and keeps its proportions.
 - Six themes: Graphite, Midnight, OLED, Moss, Light, Automatic.
 - English, Português (Brasil) and Español. DevMon follows your Mac's language, and you can change it from the gear menu.
 
 <p align="center">
-  <img src="docs/screenshots/popover-compact.png" width="300" alt="Compact view in the Light theme">
+  <img src="docs/screenshots/popover-light.png" width="300" alt="Summary tab in the Light theme">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/popover-full.png" width="300" alt="Full view with per-core load and memory breakdown">
+  <img src="docs/screenshots/popover-agents.png" width="300" alt="Agents tab with AI spend per tool and coding-agent sessions">
 </p>
 
 ## Install
@@ -237,12 +236,12 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 - `--agents-report` prints each agent session (harness, name, project, model, host, memory, processes, ports) with its work and MCP servers, then the processes left behind, and exits.
 - `--ports-report` prints the port groups from one real `lsof` and exits. Each line shows `dev` or `system`, the pid, the name, the project, the port count and every `:port@host`. A trailing `!` marks a port reachable from the network.
 
-You can also force any setting for a single run, for example `-language es -density full -textSize large -theme oled`. For screenshots:
+You can also force any setting for a single run, for example `-language es -popoverTab dev -textSize large -theme oled`. For screenshots:
 - `-expandPort <name>` opens a port group.
 - `-showSystemPorts YES` opens the System and apps section.
 - `-expandAgent <session name>` opens an agent session.
 - `-showLeftovers YES` opens Left behind by agents.
-- `-scrollTo dev` or `-scrollTo agents` scrolls to that card.
+- `-popoverTab summary|processes|agents|dev` opens that tab.
 
 **Releases:** push a tag such as `v0.1.0`. The release workflow does three things:
 1. Builds the app.

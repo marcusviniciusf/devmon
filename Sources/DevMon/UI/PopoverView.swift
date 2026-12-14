@@ -2,38 +2,19 @@ import SwiftUI
 import ServiceManagement
 
 enum ProcTab: String { case projects, memory, cpu, energy }
-enum DevTab: Hashable { case ports, emulators, orphans, cleanup }
 
-/// How much the popover shows. Every mode fits the screen: the middle scrolls when it would not.
-enum Density: String, CaseIterable, Identifiable {
-    case compact, standard, full
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .compact: L("Compact")
-        case .standard: L("Standard")
-        case .full: L("Full")
-        }
-    }
-    var processRows: Int { self == .compact ? 3 : self == .full ? 8 : 5 }
-}
-
-private struct HeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
+/// The popover shows one of these below the metric tiles; it remembers the last one.
+enum PopTab: String { case summary, processes, agents, dev }
 
 struct PopoverView: View {
     @EnvironmentObject var store: Store
     @AppStorage("theme") private var themeID: ThemeID = .grafite
     @Environment(\.colorScheme) private var scheme
     @AppStorage("procTab") private var procTab: ProcTab = .projects  // remembers the last tab
-    @AppStorage("density") private var density: Density = .standard
+    @AppStorage("popoverTab") private var tab: PopTab = .summary
     @AppStorage("textSize") private var textSize: TextSize = .standard
     private var zoom: CGFloat { textSize.factor }
     @AppStorage("language") private var language = AppLanguage.system.rawValue
-    @State private var contentHeight: CGFloat = 0
-    @State private var devTab: DevTab = .ports
     // `-expand <name>` launch argument pre-opens a row (used for screenshots).
     @State private var expanded: String? = UserDefaults.standard.string(forKey: "expand")
     @State private var search = ""
@@ -45,35 +26,17 @@ struct PopoverView: View {
     private var t: Theme { Theme.resolve(themeID, systemDark: scheme == .dark) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8 * zoom) {
+        VStack(alignment: .leading, spacing: 10 * zoom) {
             header
             if searching { searchView } else {
-                fitted {
-                    VStack(alignment: .leading, spacing: 8 * zoom) {
-                        insightView
-                        switch density {
-                        case .compact:
-                            compactMetrics
-                            compactProcesses
-                            if showAgents { AgentsSummaryRow() }
-                        case .standard:
-                            ringsCard
-                            processesCard
-                            AISpendCard()
-                            if showAgents { AgentsCard().id("agents") }
-                            devCard.id("dev")
-                            healthCard
-                        case .full:
-                            ringsCard
-                            detailCard
-                            processesCard
-                            AISpendCard()
-                            if showAgents { AgentsCard().id("agents") }
-                            devCard.id("dev")
-                            healthCard
-                        }
-                    }
+                tiles
+                insightView
+                tabBar
+                ScrollView(.vertical) {
+                    VStack(alignment: .leading, spacing: 8 * zoom) { tabContent }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(height: bodyHeight)
                 footer
             }
         }
@@ -95,8 +58,197 @@ struct PopoverView: View {
         .onChange(of: language) { _, _ in store.languageChanged() }
     }
 
-    /// The Agents card stays out of the way on Macs with no coding agents running.
     private var showAgents: Bool { !store.agents.isEmpty || !store.leftovers.isEmpty }
+
+    /// Fixed, so the popover keeps one size across tabs; shorter only on small screens. Each tab scrolls inside it.
+    private var bodyHeight: CGFloat {
+        let screen = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
+        return min(340 * zoom, max(200, screen - 320 * zoom))
+    }
+
+    // MARK: Tiles
+
+    private var tiles: some View {
+        let s = store.system
+        let mem = memColor(s)
+        return HStack(spacing: 6 * zoom) {
+            MetricTile(label: "CPU", value: "\(Int((s.cpuUsage * 100).rounded()))%",
+                       color: s.cpuUsage >= 0.9 ? t.danger : t.text, footer: .spark(store.cpuHistory, t.accent),
+                       help: L("Load %@ on %ld cores", String(format: "%.1f", s.loadAvg), cores)) {
+                tab = .processes; procTab = .cpu
+            }
+            MetricTile(label: L("Memory"), value: "\(Int((s.memFraction * 100).rounded()))%",
+                       color: mem == t.ok ? t.text : mem, footer: .spark(store.memHistory, mem),
+                       help: L("%@ of %@ · swap %@", Format.bytes(s.memUsed), Format.bytes(s.memTotal), Format.shortBytes(s.swapUsed))) {
+                tab = .processes; procTab = .memory
+            }
+            MetricTile(label: L("Disk"), value: Format.shortBytes(s.diskFree),
+                       color: s.diskFraction >= 0.9 ? t.danger : t.text,
+                       footer: .bar(s.diskFraction, t.level(s.diskFraction, warn: 0.8, danger: 0.9)),
+                       help: L("%@ free of %@", Format.bytes(s.diskFree), Format.bytes(s.diskTotal))) {
+                openCleanup()
+            }
+            if let r = store.aiSpend {
+                MetricTile(label: L("AI today"), value: AISpend.dollars(r.today), color: r.overBudget ? t.danger : t.text,
+                           footer: r.dailyBudget.map { .bar(r.today / $0, r.overBudget ? t.danger : r.today / $0 >= 0.8 ? t.warn : t.ok) }
+                               ?? .caption(L("%@ this month", AISpend.dollars(r.month))),
+                           help: L("%@ this month", AISpend.dollars(r.month))) {
+                    tab = .agents
+                }
+            } else {
+                MetricTile(label: "GPU", value: s.gpuUsage.map { "\(Int(($0 * 100).rounded()))%" } ?? "–", color: t.text,
+                           footer: .caption("swap " + Format.shortBytes(s.swapUsed)), help: nil) {
+                    tab = .processes; procTab = .cpu
+                }
+            }
+        }
+    }
+
+    // MARK: Tabs
+
+    private var tabBar: some View {
+        let devPorts = store.portGroups.filter(\.isDev).reduce(0) { $0 + $1.ports.count }
+        let items: [(PopTab, String, Int)] = [
+            (.summary, L("Summary"), 0),
+            (.processes, L("Processes"), 0),
+            (.agents, L("Agents"), store.agents.count),
+            (.dev, "Dev", devPorts),
+        ]
+        return HStack(spacing: 2 * zoom) {
+            ForEach(items, id: \.0) { id, title, count in
+                Button { tab = id } label: {
+                    HStack(spacing: 3 * zoom) {
+                        Text(title)
+                        if count > 0 { Text("\(count)").foregroundStyle(t.muted).font(.system(size: 10 * zoom)).monospacedDigit() }
+                    }
+                    .font(.system(size: 11.5 * zoom, weight: tab == id ? .medium : .regular))
+                    .foregroundStyle(tab == id ? t.text : t.muted)
+                    .frame(maxWidth: .infinity).padding(.vertical, 4 * zoom)
+                    .background(tab == id ? t.line : .clear, in: RoundedRectangle(cornerRadius: 6 * zoom))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2 * zoom)
+        .background(t.card, in: RoundedRectangle(cornerRadius: 8 * zoom))
+    }
+
+    @ViewBuilder private var tabContent: some View {
+        switch tab {
+        case .summary:
+            sectionTitle(L("Most memory"))
+            Card(padding: 10) {
+                appRows(store.apps.sorted { $0.rss > $1.rss }, limit: 3, value: { Format.bytes($0.rss) },
+                        fraction: { $0.rss / max(1, store.system.memTotal) },
+                        hint: L("Bar = share of the %@ of RAM. Red above 25%%.", Format.bytes(store.system.memTotal)))
+            }
+            sectionTitle(L("Worth a look"))
+            Card(padding: 10) { worthALook }
+            detailCard
+        case .processes:
+            processesCard
+        case .agents:
+            AISpendCard()
+            if showAgents { AgentsCard() }
+            else if store.aiSpend == nil { Card(padding: 10) { empty(L("No agent sessions running")) } }
+        case .dev:
+            Card(padding: 10) {
+                sectionHeader(L("Ports"), "\(store.portGroups.filter(\.isDev).reduce(0) { $0 + $1.ports.count })")
+                portsList
+            }
+            if !store.emulators.isEmpty {
+                Card(padding: 10) { sectionHeader(L("Emulators"), "\(store.emulators.count)"); emulatorsList }
+            }
+            if !store.orphans.isEmpty {
+                Card(padding: 10) { sectionHeader(L("Orphans"), "\(store.orphans.count)"); orphansList }
+            }
+            Card(padding: 10) {
+                sectionHeader(L("Cleanup"), store.cleanScanning && store.cleanItems.isEmpty ? "…" : Format.shortBytes(store.cleanTotal))
+                cleanupList
+            }
+        }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text.uppercased()).font(.system(size: 10 * zoom, weight: .medium)).kerning(0.6 * zoom)
+            .foregroundStyle(t.muted).padding(.horizontal, 4 * zoom).padding(.top, 2 * zoom)
+    }
+
+    private func sectionHeader(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(t.muted)
+            Spacer()
+            Text(value).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).monospacedDigit()
+        }
+        .padding(.bottom, 4 * zoom)
+    }
+
+    // MARK: Worth a look
+
+    private struct Look: Identifiable {
+        let id: String
+        let color: Color
+        let text: String
+        let value: String
+        let action: () -> Void
+    }
+
+    /// Things that need a decision, most urgent first. Each row jumps to where it can be dealt with.
+    private var looks: [Look] {
+        var out: [Look] = []
+        for d in store.health.bluetooth where d.lowest <= 15 {
+            out.append(Look(id: "bt-" + d.name, color: t.danger, text: L("%@ battery low", d.name), value: d.levels) {})
+        }
+        let left = store.leftovers
+        if !left.isEmpty {
+            out.append(Look(id: "left", color: t.warn, text: L("Left behind by agents · %ld", left.reduce(0) { $0 + $1.count }),
+                            value: Format.bytes(left.reduce(0) { $0 + $1.rss })) { tab = .agents })
+        }
+        if !store.orphans.isEmpty {
+            out.append(Look(id: "orphans", color: t.warn, text: L("Orphan processes · %ld", store.orphans.count),
+                            value: Format.bytes(store.orphans.reduce(0) { $0 + $1.proc.rss })) { tab = .dev })
+        }
+        for g in store.portGroups where g.isDev && g.isExposed {
+            out.append(Look(id: "port-\(g.pid)", color: t.warn, text: L("Port %@ open to the network", ":\(g.ports[0].port)"),
+                            value: g.name) { tab = .dev })
+        }
+        if !store.emulators.isEmpty {
+            // iOS simulators have no process of their own to measure, so their size can be 0.
+            let emuRSS = store.emulators.reduce(0) { $0 + $1.rss }
+            out.append(Look(id: "emu", color: t.muted, text: L("Emulators running · %ld", store.emulators.count),
+                            value: emuRSS > 0 ? Format.bytes(emuRSS) : "") { tab = .dev })
+        }
+        if !store.health.sleepBlockers.isEmpty {
+            out.append(Look(id: "sleep", color: t.muted, text: L("Preventing sleep: %@", store.health.sleepBlockers.prefix(2).joined(separator: ", ")),
+                            value: "") {})
+        }
+        if store.cleanTotal > 0 {
+            out.append(Look(id: "clean", color: t.ok, text: L("Space to clean"), value: Format.bytes(store.cleanTotal)) { openCleanup() })
+        }
+        return out
+    }
+
+    @ViewBuilder private var worthALook: some View {
+        let items = looks
+        if items.isEmpty {
+            Label(L("All clear"), systemImage: "checkmark.circle").foregroundStyle(t.ok).padding(.vertical, 4 * zoom)
+        }
+        ForEach(Array(items.enumerated()), id: \.element.id) { i, l in
+            if i > 0 { Divider().overlay(t.line) }
+            Button(action: l.action) {
+                HStack(spacing: 8 * zoom) {
+                    Circle().fill(l.color).frame(width: 6 * zoom, height: 6 * zoom)
+                    Text(l.text).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 6 * zoom)
+                    Text(l.value).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).lineLimit(1).monospacedDigit()
+                }
+                .padding(.vertical, 5 * zoom)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
 
     // MARK: Header
 
@@ -123,9 +275,6 @@ struct PopoverView: View {
 
     private var settingsMenu: some View {
         Menu {
-            Picker(L("View"), selection: $density) {
-                ForEach(Density.allCases) { Text($0.label).tag($0) }
-            }
             Picker(L("Text size"), selection: $textSize) {
                 ForEach(TextSize.allCases) { Text($0.label).tag($0) }
             }
@@ -217,60 +366,6 @@ struct PopoverView: View {
         }
     }
 
-    // MARK: Fit to screen
-
-    /// Grows with its content up to the screen height, then scrolls. Header and footer stay put.
-    private func fitted<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        let screen = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
-        let limit = max(240, screen - 150 * zoom)   // header, footer, padding and the popover arrow
-        let inner = content()
-        return ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                inner.background(GeometryReader { g in Color.clear.preference(key: HeightKey.self, value: g.size.height) })
-            }
-            .scrollIndicators(contentHeight > limit ? .automatic : .never)
-            .frame(height: min(max(contentHeight, 1), limit))
-            .onPreferenceChange(HeightKey.self) { contentHeight = $0 }
-            // Screenshot hook: `-scrollTo dev` scrolls the dev panel into view on launch.
-            .onAppear {
-                if let id = UserDefaults.standard.string(forKey: "scrollTo") {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(id, anchor: .top) }
-                }
-            }
-        }
-    }
-
-    // MARK: Compact
-
-    private var compactMetrics: some View {
-        let s = store.system
-        return Card(padding: 10) {
-            VStack(spacing: 7 * zoom) {
-                meter("CPU", s.cpuUsage, "\(Int(s.cpuUsage * 100))%", t.accent)
-                meter(L("Memory"), s.memFraction, "\(Int(s.memFraction * 100))%" + (s.swapUsed > 1_073_741_824 ? " · swap \(Format.shortBytes(s.swapUsed))" : ""), memColor(s))
-                meter(L("Disk"), s.diskFraction, L("%@ free", Format.shortBytes(s.diskFree)), t.level(s.diskFraction, warn: 0.8, danger: 0.9))
-            }
-        }
-    }
-
-    private func meter(_ label: String, _ value: Double, _ text: String, _ color: Color) -> some View {
-        HStack(spacing: 8 * zoom) {
-            Text(label).frame(width: 58 * zoom, alignment: .leading)
-            Bar(fraction: value, color: color)
-            Text(text).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).monospacedDigit()
-                .frame(width: 110 * zoom, alignment: .trailing).lineLimit(1)
-        }
-    }
-
-    private var compactProcesses: some View {
-        Card(padding: 10) {
-            Text(L("Most memory")).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).padding(.bottom, 2 * zoom)
-            appRows(store.apps.sorted { $0.rss > $1.rss }, value: { Format.bytes($0.rss) },
-                    fraction: { $0.rss / max(1, store.system.memTotal) },
-                    hint: L("Bar = share of the %@ of RAM. Red above 25%%.", Format.bytes(store.system.memTotal)))
-        }
-    }
-
     // MARK: Full
 
     /// Per-core load and where memory goes, for people who want the Activity Monitor view.
@@ -331,42 +426,10 @@ struct PopoverView: View {
         }
     }
 
-    // MARK: Rings
-
-    private var ringsCard: some View {
-        let s = store.system
-        return Card(padding: 10) {
-            HStack {
-                Ring(value: s.cpuUsage, color: t.accent, label: "CPU")
-                Ring(value: s.memFraction, color: memColor(s), label: L("Memory"))
-                Ring(value: s.diskFraction, color: t.level(s.diskFraction, warn: 0.8, danger: 0.9), label: L("Disk"))
-            }
-            Divider().overlay(t.line).padding(.vertical, 8 * zoom)
-            HStack {
-                stat(L("load"), String(format: "%.1f", s.loadAvg),
-                     color: s.loadAvg > Double(s.perfCores + s.effCores) ? t.warn : t.text)
-                Spacer()
-                stat("swap", Format.shortBytes(s.swapUsed), color: t.level(s.swapFraction, warn: 0.3, danger: 0.6))
-                Spacer()
-                stat("GPU", s.gpuUsage.map { "\(Int($0 * 100))%" } ?? "–")
-                Spacer()
-                stat(L("free"), Format.shortBytes(s.diskFree))
-            }
-            .font(.system(size: 11 * zoom))
-        }
-    }
-
     private func memColor(_ s: SystemSnapshot) -> Color {
         if s.memPressureLevel >= 4 || s.swapFraction > 0.6 { return t.danger }
         if s.memPressureLevel == 2 || s.memFraction > 0.8 { return t.warn }
         return t.ok
-    }
-
-    private func stat(_ label: String, _ value: String, color: Color? = nil) -> some View {
-        HStack(spacing: 3 * zoom) {
-            Text(label).foregroundStyle(t.muted)
-            Text(value).foregroundStyle(color ?? t.text).monospacedDigit()
-        }
     }
 
     // MARK: Processes
@@ -400,7 +463,7 @@ struct PopoverView: View {
     private func energyLabel(_ e: Double) -> String { e > 40 ? L("high") : e > 10 ? L("medium") : L("low") }
 
     private var projectRows: some View {
-        let groups = store.projects.prefix(density.processRows)
+        let groups = store.projects.prefix(10)
         return VStack(spacing: 0 * zoom) {
             if groups.isEmpty { Text(L("No project processes running")).foregroundStyle(t.muted).padding(.vertical, 4 * zoom) }
             ForEach(Array(groups)) { g in
@@ -426,10 +489,10 @@ struct PopoverView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func appRows(_ rows: [AppRow], value: @escaping (AppRow) -> String, fraction: @escaping (AppRow) -> Double,
-                         hint: String) -> some View {
+    private func appRows(_ rows: [AppRow], limit: Int = 10, value: @escaping (AppRow) -> String,
+                         fraction: @escaping (AppRow) -> Double, hint: String) -> some View {
         VStack(spacing: 0 * zoom) {
-            ForEach(Array(rows.prefix(density.processRows))) { a in
+            ForEach(Array(rows.prefix(limit))) { a in
                 VStack(spacing: 3 * zoom) {
                     KillableRow(confirmText: a.pids.count > 1 ? L("Quit %@ (%ld processes)?", a.name, a.pids.count) : L("Quit %@?", a.name), onKill: { store.terminate(pids: a.pids, force: $0) }) {
                         Button {
@@ -490,40 +553,6 @@ struct PopoverView: View {
     private var cores: Int { store.system.perfCores + store.system.effCores }
 
     // MARK: Dev
-
-    private var devCard: some View {
-        Card(padding: 8) {
-            HStack(spacing: 4 * zoom) {
-                devTile(.ports, "\(store.portGroups.filter(\.isDev).reduce(0) { $0 + $1.ports.count })", L("ports"))
-                devTile(.emulators, "\(store.emulators.count)", L("emulators"))
-                devTile(.orphans, "\(store.orphans.count)", L("orphans"), warn: !store.orphans.isEmpty)
-                devTile(.cleanup, store.cleanScanning && store.cleanItems.isEmpty ? "…" :
-                            Format.shortBytes(store.cleanTotal), L("cleanup"),
-                        warn: store.system.diskFraction >= 0.9 && store.cleanTotal > 0)
-            }
-            VStack(spacing: 0 * zoom) {
-                switch devTab {
-                case .ports: portsList
-                case .emulators: emulatorsList
-                case .orphans: orphansList
-                case .cleanup: cleanupList
-                }
-            }
-            .padding(.horizontal, 4 * zoom)
-            .padding(.top, 6 * zoom)
-        }
-    }
-
-    private func devTile(_ tab: DevTab, _ value: String, _ label: String, warn: Bool = false) -> some View {
-        VStack(spacing: 1 * zoom) {
-            Text(value).font(.system(size: 15 * zoom, weight: .medium)).foregroundStyle(warn ? t.warn : t.text)
-            Text(label).font(.system(size: 11 * zoom)).foregroundStyle(t.muted)
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 6 * zoom)
-        .background(devTab == tab ? t.line : .clear, in: RoundedRectangle(cornerRadius: 8 * zoom))
-        .contentShape(Rectangle())
-        .onTapGesture { devTab = tab }
-    }
 
     private func devRow<Trailing: View>(_ title: String, _ detail: String, @ViewBuilder trailing: () -> Trailing) -> some View {
         VStack(spacing: 0 * zoom) {
@@ -683,7 +712,7 @@ struct PopoverView: View {
             let total = store.cleanItems.filter { $0.category == cat }.reduce(0) { $0 + $1.size }
             return total > 0 ? (cat, total) : nil
         }.sorted { $0.1 > $1.1 }
-        ForEach(byCategory.prefix(density == .full ? 6 : 4), id: \.0) { cat, total in
+        ForEach(byCategory.prefix(5), id: \.0) { cat, total in
             devRow(cat.title, Format.bytes(total)) { EmptyView() }
         }
         if !store.cleanItems.isEmpty {
@@ -703,45 +732,7 @@ struct PopoverView: View {
         Text(text).foregroundStyle(t.muted).padding(.vertical, 6 * zoom).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Health
-
-    private var healthCard: some View {
-        let h = store.health
-        return Card(padding: 10) {
-            VStack(alignment: .leading, spacing: 6 * zoom) {
-                HStack {
-                    Label(L("Keep awake"), systemImage: "cup.and.saucer").labelStyle(MutedIcon(color: t.muted))
-                    Spacer()
-                    Toggle("", isOn: Binding(get: { store.caffeinated }, set: { _ in store.toggleCaffeinate() }))
-                        .toggleStyle(.switch).controlSize(.mini).labelsHidden().tint(t.ok)
-                }
-                if !h.sleepBlockers.isEmpty {
-                    Label(L("Preventing sleep: %@", h.sleepBlockers.prefix(3).joined(separator: ", ")), systemImage: "moon.zzz")
-                        .labelStyle(MutedIcon(color: t.muted)).lineLimit(1)
-                }
-                ForEach(h.bluetooth.prefix(3)) { d in
-                    HStack {
-                        Label(d.name, systemImage: d.name.lowercased().contains("airpods") ? "airpodspro" : "keyboard")
-                            .labelStyle(MutedIcon(color: t.muted)).lineLimit(1)
-                        Spacer()
-                        Text(d.levels).foregroundStyle(d.lowest <= 15 ? t.danger : t.muted)
-                    }
-                }
-                HStack {
-                    if let b = h.battery {
-                        Label(batteryText(b), systemImage: b.onAC ? "battery.100.bolt" : "battery.75")
-                            .labelStyle(MutedIcon(color: t.muted))
-                    }
-                    Spacer()
-                    if let ok = h.ssdOK {
-                        Text("SSD ").foregroundStyle(t.muted) + Text(ok ? L("ok") : L("failing")).foregroundStyle(ok ? t.ok : t.danger)
-                    }
-                    Text(thermalText).foregroundStyle(store.system.thermal.rawValue >= 2 ? t.warn : t.muted)
-                }
-            }
-            .font(.system(size: 11 * zoom))
-        }
-    }
+    // MARK: Footer (health)
 
     private func batteryText(_ b: BatteryInfo) -> String {
         var parts = ["\(b.percent)%"]
@@ -762,27 +753,32 @@ struct PopoverView: View {
         }
     }
 
-    // MARK: Footer
-
+    /// Keep-awake and the machine's health in one line; Bluetooth and sleep blockers surface under Worth a look.
     private var footer: some View {
-        HStack {
-            Text(L("⌥M search and quit")).foregroundStyle(t.muted)
-            Spacer()
-            Button { copyDiagnostics() } label: {
-                Label(copied ? L("Copied") : L("Copy diagnostics"), systemImage: copied ? "checkmark" : "doc.on.clipboard")
+        let h = store.health
+        return HStack(spacing: 8 * zoom) {
+            Toggle("", isOn: Binding(get: { store.caffeinated }, set: { _ in store.toggleCaffeinate() }))
+                .toggleStyle(.switch).controlSize(.mini).labelsHidden().tint(t.ok)
+            Text(L("Keep awake")).foregroundStyle(t.muted)
+            Spacer(minLength: 6 * zoom)
+            Group {
+                if let b = h.battery {
+                    Label("\(b.percent)%", systemImage: b.onAC ? "battery.100.bolt" : "battery.75").help(batteryText(b))
+                }
+                if let ok = h.ssdOK {
+                    Text("SSD ") + Text(ok ? L("ok") : L("failing")).foregroundStyle(ok ? t.muted : t.danger)
+                }
+                Text(thermalText).foregroundStyle(store.system.thermal.rawValue >= 2 ? t.warn : t.muted)
             }
-            .buttonStyle(.plain).foregroundStyle(copied ? t.ok : t.muted)
+            .foregroundStyle(t.muted).lineLimit(1)
         }
         .font(.system(size: 11 * zoom))
         .padding(.horizontal, 2 * zoom)
     }
 
-    @State private var copied = false
     private func copyDiagnostics() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(store.diagnosticsText(), forType: .string)
-        copied = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
     }
 }
 

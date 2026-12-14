@@ -70,7 +70,7 @@ struct AISpendCard: View {
         if tool.error != nil {
             Text("—").foregroundStyle(t.muted)
         } else if tool.isQuota {
-            Text((tool.quotas ?? []).map { "\($0.label) \(Int($0.usedPercent.rounded()))%" }.joined(separator: " · "))
+            Text((tool.quotas ?? []).map { "\($0.displayLabel) \(Int($0.usedPercent.rounded()))%" }.joined(separator: " · "))
                 .font(.system(size: 11 * zoom)).foregroundStyle(t.muted).monospacedDigit().lineLimit(1)
         } else {
             (Text(AISpend.dollars(tool.today ?? 0)).foregroundStyle(tool.overBudget ? t.danger : t.text)
@@ -91,7 +91,7 @@ struct AISpendCard: View {
             }
             ForEach(tool.quotas ?? []) { q in
                 HStack(spacing: 6 * zoom) {
-                    Text(q.label)
+                    Text(q.displayLabel)
                     Spacer(minLength: 4 * zoom)
                     if let at = q.resetsAt {
                         Text(L("resets in %@", Format.duration(max(0, at - Date().timeIntervalSince1970))))

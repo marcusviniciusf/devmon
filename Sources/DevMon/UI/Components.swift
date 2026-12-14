@@ -13,32 +13,6 @@ struct Card<Content: View>: View {
     }
 }
 
-struct Ring: View {
-    @Environment(\.zoom) private var zoom
-    @Environment(\.theme) private var t
-    let value: Double
-    let color: Color
-    let label: String
-    var body: some View {
-        VStack(spacing: 4 * zoom) {
-            ZStack {
-                Circle().stroke(t.line, lineWidth: 6 * zoom)
-                Circle()
-                    .trim(from: 0, to: max(0.001, min(1, value)))
-                    .stroke(color, style: StrokeStyle(lineWidth: 6 * zoom, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.5), value: value)
-                Text("\(Int((value * 100).rounded()))%")
-                    .font(.system(size: 14 * zoom, weight: .medium).monospacedDigit())
-                    .foregroundStyle(t.text)
-            }
-            .frame(width: 54 * zoom, height: 54 * zoom)
-            Text(label).font(.system(size: 12 * zoom)).foregroundStyle(t.text)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
 struct Bar: View {
     @Environment(\.zoom) private var zoom
     @Environment(\.theme) private var t
@@ -173,5 +147,73 @@ struct ConfirmPill: View {
             }
         }
         .opacity(rowHovered || armed ? 1 : 0)
+    }
+}
+
+/// One of the four numbers at the top of the popover. A click jumps to where that number is explained.
+struct MetricTile: View {
+    enum Footer {
+        case spark([Double], Color)
+        case bar(Double, Color)
+        case caption(String)
+    }
+    @Environment(\.zoom) private var zoom
+    @Environment(\.theme) private var t
+    let label: String
+    let value: String
+    let color: Color
+    let footer: Footer
+    let help: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3 * zoom) {
+                Text(label.uppercased()).font(.system(size: 9.5 * zoom, weight: .medium)).kerning(0.4 * zoom)
+                    .foregroundStyle(t.muted).lineLimit(1)
+                Text(value).font(.system(size: 17 * zoom, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+                Group {
+                    switch footer {
+                    case .spark(let values, let c):
+                        Sparkline(values: values).stroke(c, style: StrokeStyle(lineWidth: 1.4 * zoom, lineCap: .round, lineJoin: .round))
+                    case .bar(let f, let c):
+                        Bar(fraction: f, color: c).frame(height: 3 * zoom).clipShape(Capsule())
+                            .frame(maxHeight: .infinity, alignment: .center)
+                    case .caption(let text):
+                        Text(text).font(.system(size: 9.5 * zoom)).foregroundStyle(t.muted).lineLimit(1)
+                            .frame(maxHeight: .infinity, alignment: .center)
+                    }
+                }
+                .frame(height: 14 * zoom)
+            }
+            .padding(.horizontal, 8 * zoom).padding(.vertical, 7 * zoom)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(t.card, in: RoundedRectangle(cornerRadius: 10 * zoom, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help ?? "")
+    }
+}
+
+/// A line through recent values. Scales to their own range (at least 10 points wide) so small swings stay visible.
+struct Sparkline: Shape {
+    let values: [Double]
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        guard values.count > 1 else {
+            p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+            return p
+        }
+        let lo = values.min()!, hi = values.max()!
+        let span = max(0.1, hi - lo)
+        let base = max(0, min(lo - (span - (hi - lo)) / 2, 1 - span))
+        for (i, v) in values.enumerated() {
+            let x = r.minX + r.width * CGFloat(i) / CGFloat(values.count - 1)
+            let y = r.maxY - r.height * CGFloat((v - base) / span)
+            i == 0 ? p.move(to: CGPoint(x: x, y: y)) : p.addLine(to: CGPoint(x: x, y: y))
+        }
+        return p
     }
 }
