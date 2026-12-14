@@ -28,7 +28,7 @@ enum DevMonMain {
             let procs = sampler.sample()
             let found = AgentCache().sample(procs: procs, ports: DevSampler.ports(), projects: sampler)
             for s in found.sessions {
-                print("\(s.harness) pid \(s.pid)\t\(s.title ?? "-")\t[\(s.home)]\t\(s.model ?? "-")\thost \(s.host ?? "-")\t\(Format.bytes(s.rss)) \(Int(s.cpu))%\t\(s.pids.count) procs\tports \(s.ports)")
+                print("\(s.harness) pid \(s.pid)\t\(s.title ?? "-")\t[\(s.home)]\t\(s.model ?? "-")\tsince \(Format.duration(Date().timeIntervalSince(s.startTime)))\(s.ephemeral ? " helper" : "")\thost \(s.host ?? "-")\t\(Format.bytes(s.rss)) \(Int(s.cpu))%\t\(s.pids.count) procs\tports \(s.ports)")
                 for w in s.work { print("  work  [\(w.project)]\t\(Format.bytes(w.rss))\t\(w.commands.joined(separator: ", "))") }
                 for m in s.mcps { print("  mcp   \(m.name)\t\(Format.bytes(m.rss))\t\(m.pids.count) procs") }
             }
