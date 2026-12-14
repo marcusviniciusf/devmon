@@ -99,8 +99,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if CommandLine.arguments.contains("--open") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.showPopover() }
         }
+        // `--window` opens the main window on launch (`-windowPage apps` picks the page); `--cleanup` opens it on Cleanup.
+        if CommandLine.arguments.contains("--window") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainWindow.shared.show(store: self.store) }
+        }
         if CommandLine.arguments.contains("--cleanup") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { CleanupWindow.shared.show(store: self.store) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainWindow.shared.show(store: self.store, page: .cleanup) }
         }
     }
 

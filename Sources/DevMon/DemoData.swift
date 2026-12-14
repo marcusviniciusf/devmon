@@ -121,11 +121,11 @@ extension Store {
 
         var h = HealthSnapshot()
         var b = BatteryInfo()
-        b.percent = 87; b.onAC = true; b.cycles = 142; b.health = 94
+        b.percent = 87; b.onAC = true; b.cycles = 142; b.health = 94; b.maxMAh = 4_382; b.designMAh = 4_654
         h.battery = b
         h.sleepBlockers = ["Xcode"]
         h.bluetooth = [BTDevice(name: "AirPods Pro", levels: "\(L("L")) 80% \(L("R")) 75% \(L("case")) 60%", lowest: 60)]
-        h.ssdOK = true
+        h.disk = DiskHealth(smartOK: true, wearPercent: 3, bytesWritten: 41e12, powerOnHours: 1_210, smartctl: "/opt/homebrew/bin/smartctl")
         health = h
 
         func item(_ cat: CleanCategory, _ title: String, _ detail: String, _ size: Double, risk: CleanItem.Risk = .safe,

@@ -9,6 +9,18 @@ struct BatteryInfo {
     var minutesLeft: Int? = nil
     var cycles: Int? = nil
     var health: Int? = nil       // % of design capacity
+    var maxMAh: Int? = nil       // what a full charge holds today
+    var designMAh: Int? = nil    // what it held new
+}
+
+/// The internal SSD's self-test (SMART), plus wear and lifetime writes when smartmontools is installed.
+struct DiskHealth: Equatable {
+    var smartOK: Bool? = nil
+    var wearPercent: Int? = nil      // NVMe "percentage used": 100 is the rated endurance, not a failure
+    var bytesWritten: Double? = nil
+    var powerOnHours: Int? = nil
+    /// nil when smartctl is not installed, so the UI can say where wear figures come from.
+    var smartctl: String? = nil
 }
 
 struct BTDevice: Identifiable, Hashable {
@@ -22,7 +34,7 @@ struct HealthSnapshot {
     var battery: BatteryInfo? = nil
     var sleepBlockers: [String] = []
     var bluetooth: [BTDevice] = []
-    var ssdOK: Bool? = nil
+    var disk = DiskHealth()
 }
 
 enum HealthSampler {
@@ -53,6 +65,8 @@ enum HealthSampler {
                 let design = prop("DesignCapacity") ?? batteryData?["DesignCapacity"] as? Int
                 if let raw, let design, design > 0 {
                     b.health = Swift.min(100, raw * 100 / design)
+                    b.maxMAh = raw
+                    b.designMAh = design
                 }
             }
             return b
@@ -107,9 +121,28 @@ enum HealthSampler {
         return result
     }
 
-    static func ssdOK() -> Bool? {
+    static func disk() -> DiskHealth {
+        var d = DiskHealth()
         let out = Shell.run("/usr/sbin/diskutil", ["info", "/"])
-        guard let line = out.split(separator: "\n").first(where: { $0.contains("SMART Status") }) else { return nil }
-        return line.contains("Verified")
+        if let line = out.split(separator: "\n").first(where: { $0.contains("SMART Status") }) {
+            d.smartOK = line.contains("Verified")
+        }
+        // macOS has no wear counter of its own; smartmontools reads the NVMe health log without sudo.
+        let paths = ["/opt/homebrew/bin/smartctl", "/usr/local/bin/smartctl", "/opt/homebrew/sbin/smartctl", "/usr/local/sbin/smartctl"]
+        if let smartctl = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+            d.smartctl = smartctl
+            applySmartctl(Shell.run(smartctl, ["-a", "-j", "disk0"], timeout: 20), to: &d)
+        }
+        return d
+    }
+
+    /// Reads `smartctl -a -j` output. NVMe counts writes in units of 1000 512-byte blocks.
+    static func applySmartctl(_ json: String, to d: inout DiskHealth) {
+        guard let data = json.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let log = root["nvme_smart_health_information_log"] as? [String: Any] else { return }
+        d.wearPercent = log["percentage_used"] as? Int
+        if let units = log["data_units_written"] as? Double { d.bytesWritten = units * 512_000 }
+        d.powerOnHours = log["power_on_hours"] as? Int
     }
 }

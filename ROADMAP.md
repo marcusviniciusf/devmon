@@ -3,7 +3,7 @@
 Planned work, in rough order. Mockups for the window and the agent controls live with the popover redesign discussion.
 
 ## Main window (Hex-style settings layout)
-Mockup: `docs/mockups/main-window.html` (click the sidebar to switch pages).
+Mockup: `docs/mockups/main-window.html`. First version shipped: Overview, Processes, Agents & AI, Dev, Cleanup, Apps, Settings. Still to do: "Control with an agent" (needs the CLI), update check, What's new.
 - Turn the cleanup window into DevMon's main window, with a sidebar in three groups:
   - Monitor: Overview, Processes, Agents & AI, Dev.
   - Maintain: Cleanup, Apps (uninstaller).

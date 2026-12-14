@@ -26,6 +26,8 @@ struct Insight: Equatable {
 @MainActor
 final class Store: ObservableObject {
     @Published var system = SystemSnapshot()
+    /// When the thermal state last changed; DevMon's launch until it first does.
+    private(set) var thermalSince = Date()
     @Published var apps: [AppRow] = []
     @Published var projects: [ProjectGroup] = []
     @Published var ports: [PortInfo] = []
@@ -52,6 +54,9 @@ final class Store: ObservableObject {
     @Published var resolvedMessage: String?
     @Published var caffeinated = false
     @Published var popoverOpen = false { didSet { reschedule(); if popoverOpen { refreshAISpend(maxAge: 120) } } }
+    /// The main window samples as fast as the popover while it is on screen.
+    @Published var windowOpen = false { didSet { reschedule(); if windowOpen { refreshAISpend(maxAge: 120) } } }
+    private var watching: Bool { popoverOpen || windowOpen }
     /// The whole Mac has stayed over the CPU alert line for the full window; the menu bar turns the number orange.
     @Published var cpuHot = false
     private(set) var cpuAlerts: CPUAlerts?
@@ -94,7 +99,7 @@ final class Store: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.slowTicks += 1
-                if self.popoverOpen || self.slowTicks % 6 == 0 { self.tickSlow() }
+                if self.watching || self.slowTicks % 6 == 0 { self.tickSlow() }
             }
         }
         verySlowTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
@@ -105,11 +110,11 @@ final class Store: ObservableObject {
     private func reschedule() {
         guard !Self.isDemo else { return }
         fastTimer?.invalidate()
-        let interval: TimeInterval = popoverOpen ? 2 : 5
+        let interval: TimeInterval = watching ? 2 : 5
         fastTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tickFast() }
         }
-        if popoverOpen { tickSlow() }
+        if watching { tickSlow() }
     }
 
     // MARK: Ticks
@@ -118,7 +123,7 @@ final class Store: ObservableObject {
     func tickFast(forceProcs: Bool = false) {
         guard !Self.isDemo else { return }
         fastTicks += 1
-        let wantProcs = forceProcs || procs.isEmpty || fastTicks % (popoverOpen ? 2 : 3) == 0
+        let wantProcs = forceProcs || procs.isEmpty || fastTicks % (watching ? 2 : 3) == 0
         guard wantProcs else {
             queue.async { [systemSampler] in
                 let sys = systemSampler.sample()
@@ -191,10 +196,10 @@ final class Store: ObservableObject {
         refreshAISpend()
         DispatchQueue.global(qos: .background).async {
             let bt = HealthSampler.bluetooth()
-            let ssd = HealthSampler.ssdOK()
+            let disk = HealthSampler.disk()
             DispatchQueue.main.async {
                 self.health.bluetooth = bt
-                self.health.ssdOK = ssd
+                self.health.disk = disk
             }
         }
     }
@@ -202,6 +207,7 @@ final class Store: ObservableObject {
     static let historyLength = 40
 
     private func setSystem(_ sys: SystemSnapshot) {
+        if sys.thermal != system.thermal { thermalSince = Date() }
         system = sys
         cpuHistory = Array((cpuHistory + [sys.cpuUsage]).suffix(Self.historyLength))
         memHistory = Array((memHistory + [sys.memFraction]).suffix(Self.historyLength))
@@ -328,7 +334,9 @@ final class Store: ObservableObject {
             DispatchQueue.main.async {
                 self.cleanFailed = err != nil
                 self.cleanResult = err.map { L("%@: %@", app.name, $0) }
-                    ?? L("%@ moved to the Trash (%@). The space comes back when you empty the Trash.", app.name, Format.bytes(freed))
+                    ?? (app.brewCask != nil
+                        ? L("%@ uninstalled with Homebrew. Its leftovers went to the Trash.", app.name)
+                        : L("%@ moved to the Trash (%@). The space comes back when you empty the Trash.", app.name, Format.bytes(freed)))
                 self.uninstalling = nil
                 self.trashSize = trash
                 self.scanApps()
@@ -506,11 +514,11 @@ final class Store: ObservableObject {
             if let emu = idleAndroid, emu.rss > 2 * 1_073_741_824 {
                 insight = Insight(level: .danger, title: L("Out of memory"),
                                   detail: L("Swap %@. Emulator %@ uses %@.", swap, emu.name, Format.bytes(emu.rss)),
-                                  actionLabel: L("Shut down emulator"), action: .shutdown(emu))
+                                  actionLabel: L("Shut down"), action: .shutdown(emu))
             } else if let top = topMem {
                 insight = Insight(level: .danger, title: L("Out of memory"),
                                   detail: L("Swap %@. %@ uses %@.", swap, top.name, Format.bytes(top.rss)),
-                                  actionLabel: L("Quit %@", top.name), action: .terminate(name: top.name, pids: top.pids))
+                                  actionLabel: L("Quit"), action: .terminate(name: top.name, pids: top.pids))
             }
             return
         }

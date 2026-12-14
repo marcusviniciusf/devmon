@@ -34,12 +34,18 @@ struct AppsView: View {
                 }
             }
             .opacity(apps.isEmpty ? 0 : 1)
-            Text(L("Apps go to the Trash with their caches, logs and window state. Settings and app data are listed but not selected: tick them to remove everything. Homebrew apps are removed with brew uninstall --cask. Apple's apps are not listed."))
+            Text(L("Apps go to the Trash with their caches, logs and window state. Settings and app data are listed but not selected: tick them to remove everything. Apps marked Homebrew are removed with brew uninstall --cask, which deletes the app right away instead of using the Trash. Apple's apps are not listed."))
                 .font(.system(size: 11 * zoom)).foregroundStyle(t.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { if store.installedApps.isEmpty { store.scanApps() } }
+        // Screenshot hook: `-expandApp <name>` opens that app's row once the scan lists it.
+        .onChange(of: store.installedApps.count) {
+            if let name = UserDefaults.standard.string(forKey: "expandApp"), expanded == nil {
+                expanded = store.installedApps.first { $0.name == name }?.id
+            }
+        }
     }
 
     private func selected(_ app: InstalledApp) -> Set<String> {
@@ -64,7 +70,9 @@ struct AppsView: View {
                     HStack(spacing: 6 * zoom) {
                         Text(app.name).lineLimit(1)
                         if running { tag(L("open"), t.warn) }
-                        if app.brewCask != nil { tag("brew", t.accent) }
+                        if let cask = app.brewCask {
+                            tag("Homebrew", t.accent).help(L("Installed with Homebrew (cask %@). DevMon uninstalls it with brew.", cask))
+                        }
                     }
                     Text(meta(app)).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).lineLimit(1)
                 }
@@ -79,6 +87,7 @@ struct AppsView: View {
 
             if open {
                 VStack(alignment: .leading, spacing: 4 * zoom) {
+                    if let cask = app.brewCask { brewNote(cask) }
                     leftoverRow(path: app.path, label: L("app"), size: app.appSize, on: true, personal: false, toggle: nil)
                     ForEach(app.leftovers) { l in
                         leftoverRow(path: l.path, label: l.label, size: l.size, on: chosen.contains(l.id), personal: l.personal) {
@@ -99,6 +108,24 @@ struct AppsView: View {
                 .padding(.leading, 50 * zoom).padding(.trailing, 12 * zoom).padding(.bottom, 10 * zoom)
             }
         }
+    }
+
+    /// Says up front that brew, not the Trash, removes this one, and the exact command DevMon runs.
+    private func brewNote(_ cask: String) -> some View {
+        HStack(alignment: .top, spacing: 8 * zoom) {
+            Image(systemName: "terminal").foregroundStyle(t.accent)
+            VStack(alignment: .leading, spacing: 2 * zoom) {
+                Text(L("Installed with Homebrew. DevMon runs:"))
+                Text("brew uninstall --cask \(cask)").font(.system(size: 11 * zoom, design: .monospaced)).textSelection(.enabled)
+                Text(L("brew deletes the app right away (it does not go to the Trash) and removes it from brew list. The items ticked below go to the Trash. If brew asks for the admin password, DevMon stops and touches nothing."))
+                    .foregroundStyle(t.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.system(size: 11 * zoom))
+        .padding(8 * zoom)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(t.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 6 * zoom))
+        .padding(.bottom, 4 * zoom)
     }
 
     private func meta(_ app: InstalledApp) -> String {
@@ -148,7 +175,9 @@ struct AppsView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if armed == app.id { armed = nil } }
             }
         } label: {
-            Text(busy ? L("Uninstalling…") : isArmed ? L("Confirm: move to the Trash") : L("Uninstall (%@)", Format.bytes(size)))
+            Text(busy ? L("Uninstalling…")
+                 : isArmed ? (app.brewCask != nil ? L("Confirm: brew uninstall") : L("Confirm: move to the Trash"))
+                 : app.brewCask != nil ? L("Uninstall with Homebrew (%@)", Format.bytes(size)) : L("Uninstall (%@)", Format.bytes(size)))
                 .font(.system(size: 12 * zoom, weight: .semibold))
                 .padding(.horizontal, 12 * zoom).padding(.vertical, 6 * zoom)
                 .foregroundStyle(.white)

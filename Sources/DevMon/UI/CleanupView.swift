@@ -1,34 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Standalone window: the popover is too narrow for a checklist with dozens of items.
-@MainActor
-final class CleanupWindow {
-    static let shared = CleanupWindow()
-    private var window: NSWindow?
-
-    func show(store: Store) {
-        if window == nil {
-            let host = NSHostingController(rootView: CleanupView().environmentObject(store))
-            let w = NSWindow(contentViewController: host)
-            w.title = L("Cleanup")
-            w.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
-            w.titlebarAppearsTransparent = true
-            let zoom = TextSize(rawValue: UserDefaults.standard.string(forKey: "textSize") ?? "")?.factor ?? 1
-            w.setContentSize(NSSize(width: 680 * zoom, height: 620 * zoom))
-            w.minSize = NSSize(width: 560, height: 420)
-            w.isReleasedWhenClosed = false
-            w.center()
-            window = w
-        }
-        let dark = ["grafite", "meiaNoite", "oled", "musgo"].contains(UserDefaults.standard.string(forKey: "theme") ?? "grafite")
-        window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-        store.scanCleanup()
-    }
-}
-
+/// The main window's Cleanup and Apps pages.
 struct CleanupView: View {
     @EnvironmentObject var store: Store
     @AppStorage("theme") private var themeID: ThemeID = .grafite
@@ -38,8 +11,8 @@ struct CleanupView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var collapsed: Set<CleanCategory> = []
     enum Tab: Hashable { case cleanup, apps }
-    // `-cleanupTab apps` opens on the Apps tab (screenshots).
-    @State private var tab: Tab = UserDefaults.standard.string(forKey: "cleanupTab") == "apps" ? .apps : .cleanup
+    let page: Tab
+    private var tab: Tab { page }
     private var t: Theme { Theme.resolve(themeID, systemDark: scheme == .dark) }
 
     var body: some View {
@@ -64,7 +37,7 @@ struct CleanupView: View {
                 }
             }
         }
-        .frame(minWidth: 560 * zoom, minHeight: 420 * zoom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(t.bg)
         .foregroundStyle(t.text)
         .font(.system(size: 12 * zoom))
@@ -78,7 +51,7 @@ struct CleanupView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12 * zoom) {
             VStack(alignment: .leading, spacing: 4 * zoom) {
-                Segmented(options: [(Tab.cleanup, L("Cleanup")), (Tab.apps, L("Apps"))], selection: $tab)
+                Text(tab == .cleanup ? L("Cleanup") : L("Apps")).font(.system(size: 14 * zoom, weight: .semibold))
                 HStack(spacing: 4 * zoom) {
                     if tab == .cleanup && store.cleanScanning { ProgressView().controlSize(.small).scaleEffect(0.7) }
                     Text(tab == .cleanup ? summary : appsSummary).foregroundStyle(t.muted)
@@ -94,7 +67,7 @@ struct CleanupView: View {
                     .buttonStyle(.plain).foregroundStyle(t.muted).disabled(store.appsScanning)
             }
         }
-        .padding(.horizontal, 16 * zoom).padding(.top, 30 * zoom).padding(.bottom, 12 * zoom)
+        .padding(.horizontal, 18 * zoom).padding(.top, 14 * zoom).padding(.bottom, 10 * zoom)
     }
 
     private var appsSummary: String {

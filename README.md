@@ -11,7 +11,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 <p align="center">
   <img src="docs/screenshots/popover.png" width="320" alt="DevMon popover: CPU, memory, disk and AI spend tiles, an alert, and the Summary tab">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/cleanup.png" width="460" alt="DevMon cleanup window with Xcode, Android and package caches grouped by category">
+  <img src="docs/screenshots/window.png" width="460" alt="DevMon main window: sidebar with Overview, Processes, Agents & AI, Dev, Cleanup, Apps and Settings, and the Overview page">
 </p>
 
 <p align="center">
@@ -32,6 +32,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 
 **At a glance**
 - CPU and memory in the menu bar. MEM turns orange, then red, under memory pressure.
+- A main window for the long lists: Overview, Processes, Agents & AI, Dev, Cleanup, Apps and Settings in a sidebar, with live CPU and memory at the bottom. Open it with the window button in the popover.
 - CPU alerts: a notification when the whole Mac stays above 85% CPU for 30 seconds, or one process stays above 90% of a core for 3 minutes. It names the process, its project and the agent session that started it, and has a Quit button. Short spikes never alert, and the same alert waits 10 minutes before it repeats. CPU turns orange in the menu bar while the load lasts. Turn it off, or pick 70%, 85% or 95%, in the gear menu.
 - Four tiles at the top: CPU and memory with a two-minute sparkline, free disk space, and AI spend today (GPU when AI Usage is not installed). Click a tile to jump to what explains it.
 - One tab at a time, so the popover keeps one size: **Summary** (most memory, and a short "Worth a look" list), **Processes**, **Agents** and **Dev**. It reopens on the last tab.
@@ -77,7 +78,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Stale projects: `node_modules`, `Pods`, `build`, `.next`, `.expo` and `.turbo` in repos with no commit for 30 days.
 - Caches of closed apps, including the web caches Electron apps (Claude, Slack, Cursor) keep in Application Support, logs, and large old downloads.
 
-**Uninstall apps** (Apps tab in the cleanup window)
+**Uninstall apps** (Apps page in the main window)
 - Every app in /Applications and ~/Applications with its size, last use, and what it keeps in ~/Library.
 - Caches, logs, window state and login items go with the app. Settings and app data are listed but not selected.
 - Everything goes to the Trash. Homebrew apps are removed with `brew uninstall --cask`. Open apps and Apple's apps can't be removed.
@@ -144,14 +145,17 @@ open ~/Applications/DevMon.app
 | See the processes behind a row | Click the row |
 | Quit a process | Hover the row, click ×, then **Quit** (graceful) or **Force** |
 | Stop a port, emulator or orphan | Hover the row, click **Stop** (or **Shut down**, **Quit**), then **Confirm** |
-| Clean up | Gear menu → **Open cleanup…**, or click the **cleanup** tile |
-| Change view mode, text size, theme or language | Gear menu |
+| Open the main window | Click the window button next to the gear |
+| Clean up | Click the **Disk** tile, or **Cleanup** in the main window |
+| Change text size, theme or language | Gear menu, or **Settings** in the main window |
 | Open DevMon at login | Gear menu |
 | Share a snapshot | **Copy diagnostics** copies plain English text, ready to paste |
 
 ## Cleanup, safely
 
-The cleanup window lists everything it finds. You decide what goes.
+The Cleanup page lists everything it finds. You decide what goes.
+
+<p align="center"><img src="docs/screenshots/cleanup.png" width="560" alt="DevMon Cleanup page with Xcode, Android and package caches grouped by category"></p>
 
 - **Nothing is deleted outright.** Items go to the Trash, and the space comes back when you empty it. The window offers that as a separate step with its own confirmation.
 - **Only safe items come pre-selected.** Safe means the item is rebuilt automatically, like DerivedData or a package cache. Some items hold data or take a long time to download again: AVDs, archives, old NDKs, Gradle dependencies, Playwright browsers, downloads. Those are marked *review* and never pre-selected.
@@ -208,7 +212,7 @@ DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. I
 | Ports and emulators (`lsof`) | every 60 s | every 10 s |
 | Bluetooth, SSD | every 5 min | every 5 min |
 | AI spend (`ai-usage`, about 2 s of CPU) | every 5 min | also when you open it, if older than 2 min |
-| Cleanup scan | at launch, then every 2 h | when the cleanup window opens |
+| Cleanup scan | at launch, then every 2 h | when the main window opens |
 
 ## Development
 
@@ -227,7 +231,7 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 | `Sources/DevMon/Metrics/` | System and process samplers |
 | `Sources/DevMon/Dev/` | Ports (parsing, classification, grouping), agent sessions, emulators, orphans, health, cleanup scanner |
 | `Tests/DevMonTests/` | Unit tests for ports (parser, classifier, grouping) and agents (detection, MCPs, leftovers) (`swift test`) |
-| `Sources/DevMon/UI/` | Popover, cleanup window, components, themes |
+| `Sources/DevMon/UI/` | Popover, main window, shared lists, components, themes |
 | `Sources/DevMon/L10n.swift` | `L("…")` lookup and the language override |
 | `scripts/localizations.py` | Translations (the source of truth) |
 | `Support/` | `Info.plist`, the app icon (`AppIcon.svg`, generated `AppIcon.icns`) and the generated `.lproj` tables |
@@ -240,7 +244,7 @@ open build/DevMon.app --args --demo --open   # demo data, for screenshots
 **Launch flags:**
 - `--demo` shows made-up data. It stops sampling and disables every action.
 - `--open` opens the popover at launch.
-- `--cleanup` opens the cleanup window at launch.
+- `--window` opens the main window at launch; `--cleanup` opens it on Cleanup.
 - `--scan-report` prints the cleanup scan and exits.
 - `--agents-report` prints each agent session (harness, name, project, model, host, memory, processes, ports) with its work and MCP servers, then the processes left behind, and exits.
 - `--ports-report` prints the port groups from one real `lsof` and exits. Each line shows `dev` or `system`, the pid, the name, the project, the port count and every `:port@host`. A trailing `!` marks a port reachable from the network.
@@ -251,6 +255,7 @@ You can also force any setting for a single run, for example `-language es -popo
 - `-expandAgent <session name>` opens an agent session.
 - `-showLeftovers YES` opens Left behind by agents.
 - `-popoverTab summary|processes|agents|dev` opens that tab.
+- `-windowPage overview|processes|agents|dev|cleanup|apps|settings` picks the main window's page.
 
 **Releases:** push a tag such as `v0.1.0`. The release workflow does three things:
 1. Builds the app.
