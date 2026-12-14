@@ -37,6 +37,16 @@ enum DevMonMain {
             }
             exit(0)
         }
+        // `DevMon --apps-report` lists installed apps and their leftovers the Apps tab would show, and exits. Nothing is removed.
+        if CommandLine.arguments.contains("--apps-report") {
+            for a in Uninstaller.scan() {
+                print("\(Format.bytes(a.total))\t\(a.name) \(a.version)\t\(a.bundleID)\(a.running ? " (open)" : "")\(a.brewCask.map { " [brew \($0)]" } ?? "")")
+                for l in a.leftovers {
+                    print("  \(l.personal ? "[ ]" : "[x]") \(l.kind.rawValue)\t\(Format.bytes(l.size))\t\((l.path as NSString).abbreviatingWithTildeInPath)")
+                }
+            }
+            exit(0)
+        }
         if CommandLine.arguments.contains("--scan-report") {
             for i in Cleaner.scan(Cleaner.Context()) {
                 let mark = i.preselect && i.inUse == nil ? "[x]" : "[ ]"
