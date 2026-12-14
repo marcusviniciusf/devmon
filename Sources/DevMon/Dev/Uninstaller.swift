@@ -136,7 +136,7 @@ enum Uninstaller {
 
     /// App bundle name -> Homebrew cask token, so a cask app is removed with brew and brew's list stays right.
     private static func brewCasks() -> [String: String] {
-        guard let brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: { fm.isExecutableFile(atPath: $0) }) else { return [:] }
+        guard let brew = brewPath else { return [:] }
         let out = Shell.run(brew, ["info", "--json=v2", "--installed", "--cask"], timeout: 30)
         guard let data = out.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -154,12 +154,23 @@ enum Uninstaller {
         return map
     }
 
-    /// Moves the app and the chosen leftovers to the Trash. A Homebrew cask goes through `brew uninstall --cask`.
+    static var brewPath: String? {
+        ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: { fm.isExecutableFile(atPath: $0) })
+    }
+
+    /// Moves the app and the chosen leftovers to the Trash. A Homebrew cask goes through `brew uninstall --cask`,
+    /// which deletes the app itself (no Trash) and keeps brew's list right. No `--zap`: zap also deletes settings and
+    /// data the user left unticked. If brew fails (a cask that needs the admin password, say), nothing is touched.
     /// Apps owned by root (installed with a .pkg or the App Store) fall back to Finder, which asks for the password.
     /// Returns an error message, or nil on success.
     static func uninstall(_ app: InstalledApp, leftovers: [AppLeftover]) -> String? {
-        if let cask = app.brewCask, let brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: { fm.isExecutableFile(atPath: $0) }) {
-            _ = Shell.run(brew, ["uninstall", "--cask", cask], timeout: 300)
+        if let cask = app.brewCask, let brew = brewPath {
+            let r = Shell.runStatus(brew, ["uninstall", "--cask", cask], timeout: 300)
+            if r.status != 0 {
+                let reason = r.output.split(separator: "\n").last(where: { $0.contains("Error") }).map(String.init)
+                    ?? r.output.split(separator: "\n").last.map(String.init) ?? "exit \(r.status)"
+                return L("Homebrew could not uninstall it (%@). Run brew uninstall --cask %@ in Terminal.", reason, cask)
+            }
         }
         if fm.fileExists(atPath: app.path) {
             do { try fm.trashItem(at: URL(fileURLWithPath: app.path), resultingItemURL: nil) }

@@ -36,8 +36,16 @@ extension Store {
         s.netOut = 96_000
         s.uptime = 6 * 86_400 + 4 * 3600
         system = s
-        cpuHistory = (0..<Store.historyLength).map { i in 0.3 + 0.12 * sin(Double(i) / 3) + 0.05 * cos(Double(i) * 1.7) }
-        memHistory = (0..<Store.historyLength).map { i in 0.78 + 0.08 * Double(i) / Double(Store.historyLength) }
+        // Typed steps: as one expression, older compilers (Xcode 16 in CI) give up type-checking it.
+        cpuHistory = (0..<Store.historyLength).map { (i: Int) -> Double in
+            let x = Double(i)
+            let wave: Double = 0.12 * sin(x / 3)
+            let ripple: Double = 0.05 * cos(x * 1.7)
+            return 0.3 + wave + ripple
+        }
+        memHistory = (0..<Store.historyLength).map { (i: Int) -> Double in
+            0.78 + 0.08 * Double(i) / Double(Store.historyLength)
+        }
 
         let web = "/Users/demo/code/acme-web", mobile = "/Users/demo/code/acme-mobile", api = "/Users/demo/code/api-server"
         let emulator = proc(4101, "qemu-system-aarch64", "/", 6.2, 38)
@@ -121,11 +129,11 @@ extension Store {
 
         var h = HealthSnapshot()
         var b = BatteryInfo()
-        b.percent = 87; b.onAC = true; b.cycles = 142; b.health = 94
+        b.percent = 87; b.onAC = true; b.cycles = 142; b.health = 94; b.maxMAh = 4_382; b.designMAh = 4_654
         h.battery = b
         h.sleepBlockers = ["Xcode"]
         h.bluetooth = [BTDevice(name: "AirPods Pro", levels: "\(L("L")) 80% \(L("R")) 75% \(L("case")) 60%", lowest: 60)]
-        h.ssdOK = true
+        h.disk = DiskHealth(smartOK: true, wearPercent: 3, bytesWritten: 41e12, powerOnHours: 1_210, smartctl: "/opt/homebrew/bin/smartctl")
         health = h
 
         func item(_ cat: CleanCategory, _ title: String, _ detail: String, _ size: Double, risk: CleanItem.Risk = .safe,
@@ -168,6 +176,38 @@ extension Store {
             {"id": "p", "label": "5 horas", "windowMins": 300, "usedPercent": 62, "resetsAt": \(Int(now.timeIntervalSince1970) + 7800)},
             {"id": "s", "label": "Semanal", "windowMins": 10080, "usedPercent": 18}]}]}
         """)
+        installedApps = demoApps(gb: gb, now: now)
         recomputeInsight()
+    }
+
+    /// Common apps, so the Apps page has rows to show. Icons come from the bundle when it exists on this Mac.
+    private func demoApps(gb: Double, now: Date) -> [InstalledApp] {
+        func app(_ name: String, _ id: String, _ version: String, _ size: Double, days: Int?, cask: String? = nil,
+                 running: Bool = false, _ leftovers: [(String, AppLeftover.Kind, Double)]) -> InstalledApp {
+            var a = InstalledApp(path: "/Applications/\(name).app", name: name, bundleID: id, version: version)
+            a.appSize = size * gb
+            a.lastUsed = days.map { now.addingTimeInterval(-Double($0) * 86_400) }
+            a.brewCask = cask
+            a.running = running
+            a.leftovers = leftovers.map { AppLeftover(path: "/Users/demo/Library/" + $0.0, kind: $0.1, size: $0.2 * gb) }
+            return a
+        }
+        return [
+            app("Android Studio", "com.google.android.studio", "2026.1", 3.2, days: 94, cask: "android-studio", [
+                ("Caches/Google/AndroidStudio2026.1", .cache, 1.9), ("Logs/Google/AndroidStudio2026.1", .log, 0.2),
+                ("Application Support/Google/AndroidStudio2026.1", .data, 0.6)]),
+            app("Slack", "com.tinyspeck.slackmacgap", "4.53.3", 0.5, days: 0, running: true, [
+                ("Application Support/Slack", .data, 1.6), ("Caches/com.tinyspeck.slackmacgap", .cache, 0.1)]),
+            app("Google Chrome", "com.google.Chrome", "159.0", 0.75, days: 0, running: true, [
+                ("Caches/Google/Chrome", .cache, 0.9), ("Application Support/Google/Chrome", .data, 2.1)]),
+            app("Cursor", "com.todesktop.230313mzl4w4u92", "3.32.2", 1.1, days: 2, cask: "cursor", running: true, [
+                ("Application Support/Cursor", .data, 6.8), ("Caches/com.todesktop.230313mzl4w4u92", .cache, 0.3),
+                ("Logs/Cursor", .log, 0.05)]),
+            app("LocalSend", "org.localsend.localsendApp", "1.18.2", 0.14, days: 34, cask: "localsend", [
+                ("Containers/org.localsend.localsendApp", .data, 0.0001)]),
+            app("zoom.us", "us.zoom.xos", "7.2.5", 0.86, days: nil, [
+                ("Caches/us.zoom.xos", .cache, 0.05), ("Logs/zoom.us", .log, 0.01),
+                ("Saved Application State/us.zoom.xos.savedState", .state, 0.001)]),
+        ].sorted { $0.total > $1.total }
     }
 }

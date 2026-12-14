@@ -21,6 +21,24 @@ enum Shell {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Like `run`, with the exit status and stderr folded into the output, for commands whose failure the user must see.
+    static func runStatus(_ launchPath: String, _ args: [String], timeout: TimeInterval = 15) -> (status: Int32, output: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: launchPath)
+        process.arguments = args
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = out
+        do { try process.run() } catch { return (-1, error.localizedDescription) }
+
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            if process.isRunning { process.terminate() }
+        }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+    }
+
     static func exitCode(_ launchPath: String, _ args: [String]) -> Int32 {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: launchPath)
