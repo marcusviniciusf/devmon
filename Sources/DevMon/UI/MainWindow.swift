@@ -129,8 +129,10 @@ struct MainView: View {
     private var devPorts: Int { store.portGroups.filter(\.isDev).reduce(0) { $0 + $1.ports.count } }
 
     private func group(_ title: String) -> some View {
-        Text(title.uppercased()).font(.system(size: 10 * zoom, weight: .semibold)).kerning(0.5 * zoom)
-            .foregroundStyle(t.muted.opacity(0.8)).padding(.horizontal, 9 * zoom).padding(.top, 10 * zoom).padding(.bottom, 2 * zoom)
+        let size: CGFloat = 10 * zoom
+        let label = Text(title.uppercased()).font(.system(size: size, weight: .semibold)).kerning(0.5 * zoom)
+        return label.foregroundStyle(t.muted.opacity(0.8))
+            .padding(.horizontal, 9 * zoom).padding(.top, 10 * zoom).padding(.bottom, 2 * zoom)
     }
 
     private func nav(_ p: MainPage, _ badge: String?) -> some View {

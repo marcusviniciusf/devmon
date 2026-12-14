@@ -36,8 +36,16 @@ extension Store {
         s.netOut = 96_000
         s.uptime = 6 * 86_400 + 4 * 3600
         system = s
-        cpuHistory = (0..<Store.historyLength).map { i in 0.3 + 0.12 * sin(Double(i) / 3) + 0.05 * cos(Double(i) * 1.7) }
-        memHistory = (0..<Store.historyLength).map { i in 0.78 + 0.08 * Double(i) / Double(Store.historyLength) }
+        // Typed steps: as one expression, older compilers (Xcode 16 in CI) give up type-checking it.
+        cpuHistory = (0..<Store.historyLength).map { (i: Int) -> Double in
+            let x = Double(i)
+            let wave: Double = 0.12 * sin(x / 3)
+            let ripple: Double = 0.05 * cos(x * 1.7)
+            return 0.3 + wave + ripple
+        }
+        memHistory = (0..<Store.historyLength).map { (i: Int) -> Double in
+            0.78 + 0.08 * Double(i) / Double(Store.historyLength)
+        }
 
         let web = "/Users/demo/code/acme-web", mobile = "/Users/demo/code/acme-mobile", api = "/Users/demo/code/api-server"
         let emulator = proc(4101, "qemu-system-aarch64", "/", 6.2, 38)
