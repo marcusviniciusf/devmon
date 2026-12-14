@@ -30,6 +30,16 @@ struct AITool: Decodable, Identifiable, Equatable {
         let label: String
         let usedPercent: Double
         let resetsAt: Double?   // epoch seconds
+        let windowMins: Int?
+
+        /// The script writes Portuguese labels ("5 horas", "Semanal"); rebuild them from the window length
+        /// so they follow DevMon's language. A multi-bucket prefix ("GPT-5 · 5 horas") is kept.
+        var displayLabel: String {
+            guard let mins = windowMins, mins > 0 else { return label }
+            let window = mins == 10080 ? L("Weekly") : mins % 60 == 0 ? L("%ldh", mins / 60) : L("%ld min", mins)
+            let parts = label.components(separatedBy: " · ")
+            return parts.count > 1 ? parts.dropLast().joined(separator: " · ") + " · " + window : window
+        }
     }
     struct Chat: Decodable, Equatable {
         let name: String

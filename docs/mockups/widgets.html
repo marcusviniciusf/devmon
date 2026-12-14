@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0}
+.wall{border-radius:14px;padding:14px;background:radial-gradient(120% 90% at 10% 0%,#3b4a6b 0%,#1d2233 45%,#121420 100%);display:flex;gap:14px;align-items:flex-start;justify-content:center;font:12px -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;color:#ECECEF}
+.w{background:rgba(22,22,26,.78);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+.s{width:158px;height:158px}.m{width:330px;height:158px}.l{width:330px;height:382px}
+.cap{font-size:11px;color:rgba(255,255,255,.65);text-align:center;margin-top:6px}
+.k{font-size:9.5px;font-weight:600;color:#8E8E96;letter-spacing:.05em}
+.n{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+.n.sm{font-size:17px}
+.sub{font-size:10.5px;color:#8E8E96}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;border-radius:2px}
+.hdr{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600}
+.hdr .logo{width:14px;height:14px;border-radius:4px;background:linear-gradient(135deg,#8FD18B,#3E8E3A)}
+.hdr .r{margin-left:auto;color:#8E8E96;font-weight:400;font-size:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.row{display:flex;align-items:center;gap:7px;font-size:11px;padding:4px 0;border-top:1px solid rgba(255,255,255,.06)}
+.row b{font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row span{color:#8E8E96;font-variant-numeric:tabular-nums}
+.dot{width:6px;height:6px;border-radius:3px;flex:none}
+.btn{font-size:10px;border-radius:6px;padding:2px 8px;background:#E5534B;color:#fff;font-weight:600}
+.ring{width:62px;height:62px}
+svg.sp{width:100%;height:26px;display:block}
+.col{display:flex;flex-direction:column;align-items:center}
+</style></head><body>
+<div class="wall">
+<div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:14px">
+<div class="col"><div class="w s">
+ <div class="hdr"><span class="logo"></span>DevMon<span class="r">now</span></div>
+ <div class="grid2" style="margin-top:2px">
+  <div><div class="k">CPU</div><div class="n sm">42%</div><div class="bar"><i style="width:42%;background:#5AC8FA"></i></div></div>
+  <div><div class="k">MEM</div><div class="n sm" style="color:#FFB340">71%</div><div class="bar"><i style="width:71%;background:#FFB340"></i></div></div>
+  <div><div class="k">DISK</div><div class="n sm">212G</div><div class="sub">free</div></div>
+  <div><div class="k">AI</div><div class="n sm">$40</div><div class="sub">of $60</div></div>
+ </div>
+</div><div class="cap">Small · Vitals</div></div>
+
+<div class="col"><div class="w s" style="justify-content:space-between">
+ <div class="hdr"><span class="logo"></span>AI today</div>
+ <div><div class="n">$40.35</div><div class="sub">$548 this month</div></div>
+ <div><div class="bar"><i style="width:67%;background:#5FB85B"></i></div><div class="sub" style="margin-top:4px">Codex 5h · 62%</div></div>
+</div><div class="cap">Small · AI spend</div></div></div>
+
+<div class="col"><div class="w m">
+ <div class="hdr"><span class="logo"></span>DevMon<span class="r">MacBook Pro · up 3d</span></div>
+ <div class="grid4">
+  <div><div class="k">CPU</div><div class="n sm">42%</div><svg class="sp" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline fill="none" stroke="#5AC8FA" stroke-width="2" points="0,20 12,17 24,22 36,12 48,14 60,6 72,14 84,10 100,12"/></svg></div>
+  <div><div class="k">MEMORY</div><div class="n sm" style="color:#FFB340">71%</div><svg class="sp" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline fill="none" stroke="#FFB340" stroke-width="2" points="0,15 12,15 24,14 36,13 48,11 60,12 72,10 84,9 100,8"/></svg></div>
+  <div><div class="k">DISK</div><div class="n sm">212G</div><div class="sub" style="margin:4px 0 5px">of 994 GB</div><div class="bar"><i style="width:79%;background:#5FB85B"></i></div></div>
+  <div><div class="k">AI TODAY</div><div class="n sm">$40</div><div class="sub" style="margin:4px 0 5px">of $60</div><div class="bar"><i style="width:67%;background:#5FB85B"></i></div></div>
+ </div>
+ <div class="row" style="margin-top:auto"><i class="dot" style="background:#FFB340"></i><b>Left behind by agents · 2</b><span class="btn">Stop</span></div>
+</div><div class="cap">Medium · Vitals + one thing worth a look</div></div></div>
+
+<div class="col"><div class="w l">
+ <div class="hdr"><span class="logo"></span>DevMon<span class="r">updated 1 min ago</span></div>
+ <div class="grid4">
+  <div><div class="k">CPU</div><div class="n sm">42%</div></div>
+  <div><div class="k">MEMORY</div><div class="n sm" style="color:#FFB340">71%</div></div>
+  <div><div class="k">DISK</div><div class="n sm">212G</div></div>
+  <div><div class="k">AI TODAY</div><div class="n sm">$40</div></div>
+ </div>
+ <div class="k" style="margin-top:4px">WORTH A LOOK</div>
+ <div>
+  <div class="row"><i class="dot" style="background:#FFB340"></i><b>Left behind by agents · 2</b><span class="btn">Stop</span></div>
+  <div class="row"><i class="dot" style="background:#E5534B"></i><b>Port :5173 open to the network</b><span>vite</span></div>
+  <div class="row"><i class="dot" style="background:#8E8E96"></i><b>Space to clean</b><span>38 GB</span></div>
+ </div>
+ <div class="k" style="margin-top:4px">DEV SERVERS</div>
+ <div>
+  <div class="row"><b style="font-family:ui-monospace,Menlo,monospace;flex:none;width:44px">:3000</b><b>shop-web</b><span>1.6 GB</span></div>
+  <div class="row"><b style="font-family:ui-monospace,Menlo,monospace;flex:none;width:44px">:4000</b><b>api</b><span>1.1 GB</span></div>
+  <div class="row"><b style="font-family:ui-monospace,Menlo,monospace;flex:none;width:44px">:8081</b><b>Metro</b><span>0.4 GB</span></div>
+ </div>
+ <div class="k" style="margin-top:4px">AGENTS</div>
+ <div>
+  <div class="row"><b>Claude Code · shop-web</b><span>42 min · $31.40</span></div>
+  <div class="row"><b>Codex · api</b><span>15 min · 5h 62%</span></div>
+ </div>
+</div><div class="cap">Large · Desk overview</div></div>
+
+</div></body></html>
