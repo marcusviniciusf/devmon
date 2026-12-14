@@ -75,9 +75,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.delegate = self
 
         store.$system
-            .combineLatest(UserDefaults.standard.publisher(for: \.theme))
+            .combineLatest(UserDefaults.standard.publisher(for: \.theme), store.$cpuHot)
             .receive(on: RunLoop.main)
-            .sink { [weak self] system, _ in self?.updateLabel(system) }
+            .sink { [weak self] system, _, hot in self?.updateLabel(system, cpuHot: hot) }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: .devmonShowPopover)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in if self?.popover.isShown == false { self?.showPopover() } }
             .store(in: &cancellables)
 
         registerHotKey()
@@ -92,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     // MARK: Menu bar label
 
-    private func updateLabel(_ s: SystemSnapshot) {
+    private func updateLabel(_ s: SystemSnapshot, cpuHot: Bool) {
         let mono = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         // Full label color: secondaryLabelColor vanishes over tinted menu bars and bright wallpapers.
         let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold),
@@ -108,7 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         let title = NSMutableAttributedString()
         title.append(NSAttributedString(string: "CPU ", attributes: muted))
-        title.append(NSAttributedString(string: String(format: "%2d%%", Int(s.cpuUsage * 100)), attributes: normal))
+        var cpuAttrs = normal
+        if cpuHot { cpuAttrs[.foregroundColor] = NSColor.systemOrange }   // over the alert line for the whole window
+        title.append(NSAttributedString(string: String(format: "%2d%%", Int(s.cpuUsage * 100)), attributes: cpuAttrs))
         title.append(NSAttributedString(string: "  MEM ", attributes: muted))
         title.append(NSAttributedString(string: "\(Int(s.memFraction * 100))%", attributes: memAttrs))
         statusItem.button?.attributedTitle = title

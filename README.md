@@ -32,6 +32,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 
 **At a glance**
 - CPU and memory in the menu bar. MEM turns orange, then red, under memory pressure.
+- CPU alerts: a notification when the whole Mac stays above 85% CPU for 30 seconds, or one process stays above 90% of a core for 3 minutes. It names the process, its project and the agent session that started it, and has a Quit button. Short spikes never alert, and the same alert waits 10 minutes before it repeats. CPU turns orange in the menu bar while the load lasts. Turn it off, or pick 70%, 85% or 95%, in the gear menu.
 - CPU, memory and disk rings, plus load, swap, GPU and free space.
 - An alert that names the process causing trouble, with a one-click fix.
 
