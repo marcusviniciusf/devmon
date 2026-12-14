@@ -28,12 +28,22 @@ enum DevMonMain {
             let procs = sampler.sample()
             let found = AgentCache().sample(procs: procs, ports: DevSampler.ports(), projects: sampler)
             for s in found.sessions {
-                print("\(s.harness) pid \(s.pid)\t\(s.title ?? "-")\t[\(s.home)]\t\(s.model ?? "-")\thost \(s.host ?? "-")\t\(Format.bytes(s.rss)) \(Int(s.cpu))%\t\(s.pids.count) procs\tports \(s.ports)")
+                print("\(s.harness) pid \(s.pid)\t\(s.title ?? "-")\t[\(s.home)]\t\(s.model ?? "-")\tsince \(Format.duration(Date().timeIntervalSince(s.startTime)))\(s.ephemeral ? " helper" : "")\thost \(s.host ?? "-")\t\(Format.bytes(s.rss)) \(Int(s.cpu))%\t\(s.pids.count) procs\tports \(s.ports)")
                 for w in s.work { print("  work  [\(w.project)]\t\(Format.bytes(w.rss))\t\(w.commands.joined(separator: ", "))") }
                 for m in s.mcps { print("  mcp   \(m.name)\t\(Format.bytes(m.rss))\t\(m.pids.count) procs") }
             }
             for l in found.leftovers {
                 print("leftover \(l.harness) [\(l.worktree)]\t\(l.name) ×\(l.count)\t\(Format.bytes(l.rss))\tsince \(Format.duration(Date().timeIntervalSince(l.oldest)))\tpids \(l.pids)")
+            }
+            exit(0)
+        }
+        // `DevMon --apps-report` lists installed apps and their leftovers the Apps tab would show, and exits. Nothing is removed.
+        if CommandLine.arguments.contains("--apps-report") {
+            for a in Uninstaller.scan() {
+                print("\(Format.bytes(a.total))\t\(a.name) \(a.version)\t\(a.bundleID)\(a.running ? " (open)" : "")\(a.brewCask.map { " [brew \($0)]" } ?? "")")
+                for l in a.leftovers {
+                    print("  \(l.personal ? "[ ]" : "[x]") \(l.kind.rawValue)\t\(Format.bytes(l.size))\t\((l.path as NSString).abbreviatingWithTildeInPath)")
+                }
             }
             exit(0)
         }
@@ -75,9 +85,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.delegate = self
 
         store.$system
-            .combineLatest(UserDefaults.standard.publisher(for: \.theme))
+            .combineLatest(UserDefaults.standard.publisher(for: \.theme), store.$cpuHot)
             .receive(on: RunLoop.main)
-            .sink { [weak self] system, _ in self?.updateLabel(system) }
+            .sink { [weak self] system, _, hot in self?.updateLabel(system, cpuHot: hot) }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: .devmonShowPopover)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in if self?.popover.isShown == false { self?.showPopover() } }
             .store(in: &cancellables)
 
         registerHotKey()
@@ -92,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     // MARK: Menu bar label
 
-    private func updateLabel(_ s: SystemSnapshot) {
+    private func updateLabel(_ s: SystemSnapshot, cpuHot: Bool) {
         let mono = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         // Full label color: secondaryLabelColor vanishes over tinted menu bars and bright wallpapers.
         let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold),
@@ -108,7 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         let title = NSMutableAttributedString()
         title.append(NSAttributedString(string: "CPU ", attributes: muted))
-        title.append(NSAttributedString(string: String(format: "%2d%%", Int(s.cpuUsage * 100)), attributes: normal))
+        var cpuAttrs = normal
+        if cpuHot { cpuAttrs[.foregroundColor] = NSColor.systemOrange }   // over the alert line for the whole window
+        title.append(NSAttributedString(string: String(format: "%2d%%", Int(s.cpuUsage * 100)), attributes: cpuAttrs))
         title.append(NSAttributedString(string: "  MEM ", attributes: muted))
         title.append(NSAttributedString(string: "\(Int(s.memFraction * 100))%", attributes: memAttrs))
         statusItem.button?.attributedTitle = title

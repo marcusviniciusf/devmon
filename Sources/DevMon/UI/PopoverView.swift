@@ -15,6 +15,8 @@ struct PopoverView: View {
     @AppStorage("textSize") private var textSize: TextSize = .standard
     private var zoom: CGFloat { textSize.factor }
     @AppStorage("language") private var language = AppLanguage.system.rawValue
+    @AppStorage("cpuAlerts") private var cpuAlerts = true
+    @AppStorage("cpuAlertLine") private var cpuAlertLine = 85
     // `-expand <name>` launch argument pre-opens a row (used for screenshots).
     @State private var expanded: String? = UserDefaults.standard.string(forKey: "expand")
     @State private var search = ""
@@ -58,7 +60,8 @@ struct PopoverView: View {
         .onChange(of: language) { _, _ in store.languageChanged() }
     }
 
-    private var showAgents: Bool { !store.agents.isEmpty || !store.leftovers.isEmpty }
+    /// The Agents card stays out of the way on Macs with no coding agents running.
+    private var showAgents: Bool { !store.agentSessions.isEmpty || !store.leftovers.isEmpty }
 
     /// Fixed, so the popover keeps one size across tabs; shorter only on small screens. Each tab scrolls inside it.
     private var bodyHeight: CGFloat {
@@ -111,7 +114,7 @@ struct PopoverView: View {
         let items: [(PopTab, String, Int)] = [
             (.summary, L("Summary"), 0),
             (.processes, L("Processes"), 0),
-            (.agents, L("Agents"), store.agents.count),
+            (.agents, L("Agents"), store.agentSessions.count),
             (.dev, "Dev", devPorts),
         ]
         return HStack(spacing: 2 * zoom) {
@@ -284,6 +287,14 @@ struct PopoverView: View {
             Picker(L("Language"), selection: $language) {
                 ForEach(AppLanguage.allCases) { Text($0.label).tag($0.rawValue) }
             }
+            Toggle(L("CPU alerts"), isOn: Binding(get: { cpuAlerts }, set: { on in
+                cpuAlerts = on
+                if on { store.cpuAlerts?.requestPermission() }
+            }))
+            Picker(L("Alert when CPU stays above"), selection: $cpuAlertLine) {
+                ForEach(CPUAlerts.lines, id: \.self) { Text(verbatim: "\($0)%").tag($0) }
+            }
+            .disabled(!cpuAlerts)
             Button(L("Open cleanup…")) { openCleanup() }
             if store.aiSpendScript != nil {
                 Toggle(L("AI spend"), isOn: $aiSpendOn)
@@ -795,4 +806,5 @@ struct MutedIcon: LabelStyle {
 
 extension Notification.Name {
     static let devmonFocusSearch = Notification.Name("devmonFocusSearch")
+    static let devmonShowPopover = Notification.Name("devmonShowPopover")
 }
