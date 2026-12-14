@@ -1,0 +1,168 @@
+import SwiftUI
+import AppKit
+
+/// The cleanup window's Apps tab: each installed app with what it keeps in ~/Library, removed together.
+struct AppsView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.zoom) private var zoom
+    @Environment(\.theme) private var t
+    @State private var search = ""
+    @State private var expanded: String?
+    /// Leftovers the user unticked or ticked, per app; everything else follows its default (personal data off).
+    @State private var picks: [String: Set<String>] = [:]
+    @State private var armed: String?
+
+    var body: some View {
+        let q = search.lowercased()
+        let apps = store.installedApps.filter { q.isEmpty || $0.name.lowercased().contains(q) || $0.bundleID.lowercased().contains(q) }
+        VStack(spacing: 10 * zoom) {
+            HStack(spacing: 6 * zoom) {
+                Image(systemName: "magnifyingglass").foregroundStyle(t.muted)
+                TextField(L("Search apps"), text: $search).textFieldStyle(.plain)
+                if store.appsScanning { ProgressView().controlSize(.small).scaleEffect(0.7) }
+            }
+            .padding(8 * zoom)
+            .background(t.card, in: RoundedRectangle(cornerRadius: 8 * zoom))
+            if apps.isEmpty {
+                Text(store.appsScanning ? L("Looking for installed apps…") : L("No apps found."))
+                    .foregroundStyle(t.muted).padding(.top, 40 * zoom)
+            }
+            Card(padding: 0) {
+                ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
+                    if i > 0 { Divider().overlay(t.line) }
+                    row(app)
+                }
+            }
+            .opacity(apps.isEmpty ? 0 : 1)
+            Text(L("Apps go to the Trash with their caches, logs and window state. Settings and app data are listed but not selected: tick them to remove everything. Homebrew apps are removed with brew uninstall --cask. Apple's apps are not listed."))
+                .font(.system(size: 11 * zoom)).foregroundStyle(t.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onAppear { if store.installedApps.isEmpty { store.scanApps() } }
+    }
+
+    private func selected(_ app: InstalledApp) -> Set<String> {
+        picks[app.id] ?? Set(app.leftovers.filter { !$0.personal }.map(\.id))
+    }
+
+    /// Read live: the scan's snapshot goes stale as soon as the user quits the app.
+    private func isRunning(_ app: InstalledApp) -> Bool {
+        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == app.bundleID }
+    }
+
+    private func row(_ app: InstalledApp) -> some View {
+        let open = expanded == app.id
+        let running = open ? isRunning(app) : app.running
+        let chosen = selected(app)
+        let size = app.appSize + app.leftovers.filter { chosen.contains($0.id) }.reduce(0) { $0 + $1.size }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10 * zoom) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
+                    .resizable().frame(width: 28 * zoom, height: 28 * zoom)
+                VStack(alignment: .leading, spacing: 1 * zoom) {
+                    HStack(spacing: 6 * zoom) {
+                        Text(app.name).lineLimit(1)
+                        if running { tag(L("open"), t.warn) }
+                        if app.brewCask != nil { tag("brew", t.accent) }
+                    }
+                    Text(meta(app)).font(.system(size: 11 * zoom)).foregroundStyle(t.muted).lineLimit(1)
+                }
+                Spacer(minLength: 8 * zoom)
+                Text(Format.bytes(app.total)).monospacedDigit()
+                Image(systemName: "chevron.right").font(.system(size: 9 * zoom, weight: .bold)).foregroundStyle(t.muted)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+            }
+            .padding(.horizontal, 12 * zoom).padding(.vertical, 8 * zoom)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { expanded = open ? nil : app.id } }
+
+            if open {
+                VStack(alignment: .leading, spacing: 4 * zoom) {
+                    leftoverRow(path: app.path, label: L("app"), size: app.appSize, on: true, personal: false, toggle: nil)
+                    ForEach(app.leftovers) { l in
+                        leftoverRow(path: l.path, label: l.label, size: l.size, on: chosen.contains(l.id), personal: l.personal) {
+                            var s = chosen
+                            if s.contains(l.id) { s.remove(l.id) } else { s.insert(l.id) }
+                            picks[app.id] = s
+                        }
+                    }
+                    HStack {
+                        Spacer()
+                        if running {
+                            Text(L("Quit the app first")).font(.system(size: 11 * zoom)).foregroundStyle(t.warn)
+                        }
+                        uninstallButton(app, size: size, chosen: chosen, running: running)
+                    }
+                    .padding(.top, 4 * zoom)
+                }
+                .padding(.leading, 50 * zoom).padding(.trailing, 12 * zoom).padding(.bottom, 10 * zoom)
+            }
+        }
+    }
+
+    private func meta(_ app: InstalledApp) -> String {
+        var parts: [String] = []
+        if !app.version.isEmpty { parts.append(app.version) }
+        // Spotlight often has no last-used date for apps it did not watch open; say nothing rather than "never".
+        if let used = app.lastUsed {
+            let days = Int(Date().timeIntervalSince(used) / 86_400)
+            parts.append(days < 1 ? L("used today") : L("used %ld days ago", days))
+        }
+        let left = app.leftovers.reduce(0) { $0 + $1.size }
+        if left > 0 { parts.append(L("%@ in ~/Library", Format.bytes(left))) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func leftoverRow(path: String, label: String, size: Double, on: Bool, personal: Bool,
+                             toggle: (() -> Void)?) -> some View {
+        HStack(spacing: 8 * zoom) {
+            Button { toggle?() } label: {
+                Image(systemName: on ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(on ? t.accent : t.muted)
+            }
+            .buttonStyle(.plain).disabled(toggle == nil)
+            Text(label).frame(width: 90 * zoom, alignment: .leading)
+            Text((path as NSString).abbreviatingWithTildeInPath).foregroundStyle(t.muted)
+                .lineLimit(1).truncationMode(.middle)
+            if personal { tag(L("personal data"), t.warn) }
+            Spacer(minLength: 6 * zoom)
+            Text(Format.bytes(size)).monospacedDigit().foregroundStyle(t.muted)
+            Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .buttonStyle(.plain).foregroundStyle(t.muted).help(L("Show in Finder"))
+        }
+        .font(.system(size: 11 * zoom))
+    }
+
+    private func uninstallButton(_ app: InstalledApp, size: Double, chosen: Set<String>, running: Bool) -> some View {
+        let isArmed = armed == app.id
+        let busy = store.uninstalling == app.path
+        return Button {
+            if isArmed {
+                armed = nil
+                store.uninstall(app, leftovers: app.leftovers.filter { chosen.contains($0.id) })
+            } else {
+                armed = app.id
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if armed == app.id { armed = nil } }
+            }
+        } label: {
+            Text(busy ? L("Uninstalling…") : isArmed ? L("Confirm: move to the Trash") : L("Uninstall (%@)", Format.bytes(size)))
+                .font(.system(size: 12 * zoom, weight: .semibold))
+                .padding(.horizontal, 12 * zoom).padding(.vertical, 6 * zoom)
+                .foregroundStyle(.white)
+                .background(isArmed ? t.danger : t.accent, in: RoundedRectangle(cornerRadius: 8 * zoom))
+        }
+        .buttonStyle(.plain)
+        .disabled(running || store.uninstalling != nil)
+        .opacity(running ? 0.5 : 1)
+    }
+
+    private func tag(_ text: String, _ color: Color) -> some View {
+        Text(text).font(.system(size: 10 * zoom, weight: .medium))
+            .padding(.horizontal, 5 * zoom).padding(.vertical, 1 * zoom)
+            .foregroundStyle(color)
+            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 4 * zoom))
+    }
+}

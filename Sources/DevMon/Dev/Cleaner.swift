@@ -77,7 +77,7 @@ enum Cleaner {
     static func scan(_ ctx: Context) -> [CleanItem] {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         var items: [CleanItem] = []
-        items += xcode(running: running)
+        items += xcode(running: running, compilerRunning: Set(ctx.processNames))
         items += android(ctx)
         items += packages()
         items += projects(ctx)
@@ -95,7 +95,9 @@ enum Cleaner {
 
     // MARK: Xcode
 
-    private static func xcode(running: Set<String>) -> [CleanItem] {
+    private static let busyCompilers = ["swift-frontend", "swift-build", "xcodebuild", "clang", "swiftc"]
+
+    private static func xcode(running: Set<String>, compilerRunning: Set<String>) -> [CleanItem] {
         var out: [CleanItem] = []
         let xcodeOpen = running.contains("com.apple.dt.Xcode")
         let dd = home + "/Library/Developer/Xcode/DerivedData"
@@ -141,6 +143,15 @@ enum Cleaner {
                                  path: devices, measure: unavailable.map { devices + "/" + $0 },
                                  risk: .safe, method: .command("/usr/bin/xcrun", ["simctl", "delete", "unavailable"]),
                                  preselect: true))
+        }
+
+        // Clang and Swift keep precompiled modules in the per-user cache dir (/var/folders/…/C), outside DerivedData.
+        if let clang = clangModuleCache() {
+            let building = xcodeOpen || busyCompilers.contains { compilerRunning.contains($0) }
+            out.append(CleanItem(category: .xcode, title: L("Clang module cache"),
+                                 detail: L("precompiled modules · rebuilt on the next build"),
+                                 path: clang, measure: [clang], risk: .safe, method: .trashContents(clang),
+                                 inUse: building ? L("build running") : nil, preselect: !building))
         }
 
         for (title, rel, detail) in [
@@ -226,6 +237,16 @@ enum Cleaner {
                                  detail: L("%ld folders · keeps the newest version", oldGradle.count),
                                  path: home + "/.gradle", measure: oldGradle, risk: .safe, method: .trash(oldGradle), preselect: true))
         }
+        // The SDK Manager installs NDKs side by side and never removes the old ones.
+        let ndks = children(sdk + "/ndk").sorted { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedDescending }
+        if ndks.count > 1 {
+            let old = ndks.dropFirst().map(\.path)
+            out.append(CleanItem(category: .android, title: L("Old Android NDKs"),
+                                 detail: L("%@ · keeps %@ · a project may pin an older one (ndkVersion)",
+                                           ndks.dropFirst().map(\.lastPathComponent).joined(separator: ", "), ndks[0].lastPathComponent),
+                                 path: sdk + "/ndk", measure: old, risk: .review, method: .trash(old), preselect: false))
+        }
+
         let modules = home + "/.gradle/caches/modules-2"
         if fm.fileExists(atPath: modules) {
             out.append(CleanItem(category: .android, title: L("Gradle: dependencies"),
@@ -354,19 +375,54 @@ enum Cleaner {
             // Apple's own caches are tied to system services (and many are TCC-protected).
             guard !name.hasPrefix("com.apple."), !covered.contains(name) else { continue }
             // "BraveSoftware" -> "brave", "com.tinyspeck.slackmacgap" -> bundle id match.
-            let stem = name.lowercased().replacingOccurrences(of: "software", with: "").replacingOccurrences(of: ".shipit", with: "")
-            let isOpen = running.contains(name) || running.contains { $0.lowercased().hasSuffix("." + name.lowercased()) }
-                || (stem.count >= 4 && runningNames.contains { $0.contains(stem) || stem.contains($0.replacingOccurrences(of: " ", with: "")) })
-                || runningNames.contains(String(stem.split(whereSeparator: { "-._@".contains($0) }).first ?? ""))
+            let isOpen = appOpen(name, running: running, runningNames: runningNames)
             out.append(CleanItem(category: .system, title: appName(bundleID: name),
                                  detail: L("cache · the app rebuilds it on launch"),
                                  path: dir.path, measure: [dir.path], risk: .safe, method: .trashContents(dir.path),
+                                 inUse: isOpen ? L("app open") : nil, preselect: !isOpen))
+        }
+        // Electron and Chromium apps (Claude, Slack, Cursor, VS Code) keep their web caches in Application Support,
+        // next to data that must stay: only these folders are rebuilt on launch.
+        let support = home + "/Library/Application Support"
+        for dir in children(support) where !dir.lastPathComponent.hasPrefix("com.apple.") {
+            let found = electronCaches.map { dir.path + "/" + $0 }.filter { fm.fileExists(atPath: $0) }
+            guard found.count >= 2 else { continue }   // one folder named Cache alone is not an Electron app
+            let isOpen = chromiumRunning(dir.path) || appOpen(dir.lastPathComponent, running: running, runningNames: runningNames)
+            out.append(CleanItem(category: .system, title: L("%@ (web cache)", dir.lastPathComponent),
+                                 detail: L("cache · the app rebuilds it on launch"),
+                                 path: dir.path, measure: found, risk: .safe, method: .trash(found),
                                  inUse: isOpen ? L("app open") : nil, preselect: !isOpen))
         }
         let logs = home + "/Library/Logs"
         out.append(CleanItem(category: .system, title: L("Logs"), detail: L("app logs and crash reports"),
                              path: logs, measure: [logs], risk: .safe, method: .trashContents(logs), preselect: true))
         return out
+    }
+
+    static let electronCaches = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"]
+
+    /// Matches a cache folder name to a running app: bundle id, or a name stem ("BraveSoftware" -> "brave").
+    static func appOpen(_ name: String, running: Set<String>, runningNames: Set<String>) -> Bool {
+        let stem = name.lowercased().replacingOccurrences(of: "software", with: "").replacingOccurrences(of: ".shipit", with: "")
+        return running.contains(name) || running.contains { $0.lowercased().hasSuffix("." + name.lowercased()) }
+            || (stem.count >= 4 && runningNames.contains { $0.contains(stem) || stem.contains($0.replacingOccurrences(of: " ", with: "")) })
+            || runningNames.contains(String(stem.split(whereSeparator: { "-._@".contains($0) }).first ?? ""))
+    }
+
+    /// Chromium links `SingletonLock` to "<host>-<pid>" while the app runs. The folder name often differs
+    /// from the app's (T3 Code uses "t3code-v2"), so this is the reliable signal.
+    static func chromiumRunning(_ dir: String) -> Bool {
+        guard let target = try? fm.destinationOfSymbolicLink(atPath: dir + "/SingletonLock"),
+              let pid = Int32(target.split(separator: "-").last ?? "") else { return false }
+        return kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    /// `$(getconf DARWIN_USER_CACHE_DIR)clang/ModuleCache`
+    private static func clangModuleCache() -> String? {
+        var buf = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard confstr(_CS_DARWIN_USER_CACHE_DIR, &buf, buf.count) > 0 else { return nil }
+        let p = String(cString: buf) + "clang/ModuleCache"
+        return fm.fileExists(atPath: p) ? p : nil
     }
 
     private static func appName(bundleID: String) -> String {

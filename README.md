@@ -32,6 +32,7 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 
 **At a glance**
 - CPU and memory in the menu bar. MEM turns orange, then red, under memory pressure.
+- CPU alerts: a notification when the whole Mac stays above 85% CPU for 30 seconds, or one process stays above 90% of a core for 3 minutes. It names the process, its project and the agent session that started it, and has a Quit button. Short spikes never alert, and the same alert waits 10 minutes before it repeats. CPU turns orange in the menu bar while the load lasts. Turn it off, or pick 70%, 85% or 95%, in the gear menu.
 - CPU, memory and disk rings, plus load, swap, GPU and free space.
 - An alert that names the process causing trouble, with a one-click fix.
 
@@ -48,6 +49,8 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - Expand a session to see its commands grouped by project, its MCP servers with their memory, and its ports. Stop the whole session, or one MCP server.
 - **Left behind by agents:** parentless processes still running in an agent worktree (`.claude/worktrees`, OpenCode, Cursor, Codex, T3). For example, a `jest-worker` holding 375 MB for 5 days after its session ended.
 - Claude Code session names come from its own history in `~/.claude/projects`. DevMon reads only the bytes added since the last check.
+- Session age comes from the session's history file, not its process. T3 Code relaunches `claude` every turn, so the process is often seconds old.
+- The four heaviest sessions show first; **Show all** lists the rest. Left-behind processes sit at the top of the card. Short-lived helpers with no history (a host app naming a chat, for example) fold into one line.
 - The card appears only while an agent is running or left something behind. Compact mode shows a one-line summary.
 
 **AI spend** (needs [AI Usage](#ai-spend))
@@ -67,11 +70,17 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - The **cleanup** tile shows how much space you can reclaim. It turns amber only when the disk is at least 90% full.
 
 **Cleanup** ([how it stays safe](#cleanup-safely))
-- Xcode and iOS: DerivedData, old DeviceSupport, unavailable and unused simulators, archives, previews.
-- Android: AVDs, unused system images, old Gradle versions.
+- Xcode and iOS: DerivedData, the Clang module cache, old DeviceSupport, unavailable and unused simulators, archives, previews.
+- Android: AVDs, unused system images, old Gradle versions, old NDKs.
 - Package managers: npm, pnpm (`store prune`), Yarn, Bun, CocoaPods, Homebrew (`brew cleanup`), pip, Cargo, Metro and Jest caches.
 - Stale projects: `node_modules`, `Pods`, `build`, `.next`, `.expo` and `.turbo` in repos with no commit for 30 days.
-- Caches of closed apps, logs, and large old downloads.
+- Caches of closed apps, including the web caches Electron apps (Claude, Slack, Cursor) keep in Application Support, logs, and large old downloads.
+
+**Uninstall apps** (Apps tab in the cleanup window)
+- Every app in /Applications and ~/Applications with its size, last use, and what it keeps in ~/Library.
+- Caches, logs, window state and login items go with the app. Settings and app data are listed but not selected.
+- Everything goes to the Trash. Homebrew apps are removed with `brew uninstall --cask`. Open apps and Apple's apps can't be removed.
+- `DevMon --apps-report` prints the list without removing anything.
 
 **Health**
 - A keep-awake toggle (caffeinate), and the apps that prevent sleep.
@@ -146,7 +155,7 @@ open ~/Applications/DevMon.app
 The cleanup window lists everything it finds. You decide what goes.
 
 - **Nothing is deleted outright.** Items go to the Trash, and the space comes back when you empty it. The window offers that as a separate step with its own confirmation.
-- **Only safe items come pre-selected.** Safe means the item is rebuilt automatically, like DerivedData or a package cache. Some items hold data or take a long time to download again: AVDs, archives, Gradle dependencies, Playwright browsers, downloads. Those are marked *review* and never pre-selected.
+- **Only safe items come pre-selected.** Safe means the item is rebuilt automatically, like DerivedData or a package cache. Some items hold data or take a long time to download again: AVDs, archives, old NDKs, Gradle dependencies, Playwright browsers, downloads. Those are marked *review* and never pre-selected.
 - **Things in use are protected.** Caches of open apps, running emulators, and repos with a running process are flagged and left unselected.
 - **Tools clean themselves where they can.** pnpm, Homebrew and simulators are cleaned with their own commands: `pnpm store prune`, `brew cleanup` and `simctl delete`.
 - **Stale means stale.** A repo's build artifacts are pre-selected only after 30 days without a commit or checkout.
