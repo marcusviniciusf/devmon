@@ -42,6 +42,7 @@ struct PopoverView: View {
     @State private var searching = false
     @FocusState private var searchFocused: Bool
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @AppStorage("aiSpend") private var aiSpendOn = true
 
     private var t: Theme { Theme.resolve(themeID, systemDark: scheme == .dark) }
 
@@ -60,6 +61,7 @@ struct PopoverView: View {
                         case .standard:
                             ringsCard
                             processesCard
+                            AISpendCard()
                             if showAgents { AgentsCard().id("agents") }
                             devCard.id("dev")
                             healthCard
@@ -67,6 +69,7 @@ struct PopoverView: View {
                             ringsCard
                             detailCard
                             processesCard
+                            AISpendCard()
                             if showAgents { AgentsCard().id("agents") }
                             devCard.id("dev")
                             healthCard
@@ -89,6 +92,7 @@ struct PopoverView: View {
             DispatchQueue.main.async { searchFocused = true }
         }
         .onChange(of: procTab) { _, tab in if tab == .energy { store.loadEnergy() } }
+        .onChange(of: aiSpendOn) { _, _ in store.refreshAISpend() }
         .id(language)   // rebuild every string when the language changes
         .onChange(of: language) { _, _ in store.languageChanged() }
     }
@@ -142,6 +146,9 @@ struct PopoverView: View {
             }
             .disabled(!cpuAlerts)
             Button(L("Open cleanup…")) { openCleanup() }
+            if store.aiSpendScript != nil {
+                Toggle(L("AI spend"), isOn: $aiSpendOn)
+            }
             // SMAppService.status is an XPC call; read it once, not on every render.
             Toggle(L("Open at login"), isOn: Binding(
                 get: { launchAtLogin },

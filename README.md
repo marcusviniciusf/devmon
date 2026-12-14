@@ -53,6 +53,12 @@ DevMon is a small, native macOS menu bar app for developers. It tells you why yo
 - The four heaviest sessions show first; **Show all** lists the rest. Left-behind processes sit at the top of the card. Short-lived helpers with no history (a host app naming a chat, for example) fold into one line.
 - The card appears only while an agent is running or left something behind. Compact mode shows a one-line summary.
 
+**AI spend** (needs [AI Usage](#ai-spend))
+- What Claude Code, Cursor, OpenCode and other AI tools cost today and this month, and how much of Codex's 5-hour and weekly quotas is used.
+- A bar under the header fills toward the daily budget set in AI Usage. Today's total and any tool over its own budget turn red.
+- Expand a tool to see its priciest chats used today, or when each quota window resets. The arrow opens AI Usage for history and budgets.
+- Turn the card off from the gear menu. It does not appear when AI Usage is not installed.
+
 **Dev panel**
 - Listening ports, one row per process. An app with ten sockets shows as `OpenCode ×10 ports`, and a click lists each one. Stop ends the process, not one port.
 - Dev runtimes (`node`, `bun`, `python`, `java`, `adb`, `postgres`…) come first. Everything else folds into **System and apps**, which is collapsed by default.
@@ -164,6 +170,7 @@ To see what the scan would find without changing anything:
 ## Privacy
 
 - **No network.** DevMon makes no network requests. It has no telemetry, no accounts and no analytics.
+  The one exception is the **AI spend** card: the `ai-usage` script it runs asks Cursor's dashboard and the Codex CLI for your usage, with the sign-ins those tools already saved. Turn the card off in the gear menu to stop it.
 - **No sudo, no helper, no kernel extension.** Everything runs as your user.
 - **No Accessibility permission.** The `⌥M` hotkey uses the Carbon hotkey API.
 - **Permissions DevMon can ask for:**
@@ -171,6 +178,7 @@ To see what the scan would find without changing anything:
   - **Automation → Finder**, only when you click **Empty Trash**.
   - **Login Items**, only if you turn on **Open at login**.
 
+<a id="ai-spend"></a>
 ## How it works
 
 DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. It reads everything from public macOS interfaces.
@@ -190,6 +198,7 @@ DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. I
 | Battery | IOKit `AppleSmartBattery`, IOPowerSources |
 | Bluetooth | `system_profiler SPBluetoothDataType` |
 | SSD | `diskutil info` (SMART status) |
+| AI spend | The `ai-usage` script bundled in AI Usage.app (or `~/.local/bin/ai-usage`, or `DEVMON_AI_USAGE`), which prints JSON |
 
 **Cost:** DevMon uses about 0.5% CPU and 17 MB while closed, and about 14% CPU and 31 MB with the popover open. It samples less often while closed:
 
@@ -199,6 +208,7 @@ DevMon is about 3,000 lines of Swift: an AppKit status item and SwiftUI views. I
 | Processes | every 15 s | every 4 s |
 | Ports and emulators (`lsof`) | every 60 s | every 10 s |
 | Bluetooth, SSD | every 5 min | every 5 min |
+| AI spend (`ai-usage`, about 2 s of CPU) | every 5 min | also when you open it, if older than 2 min |
 | Cleanup scan | at launch, then every 2 h | when the cleanup window opens |
 
 ## Development
