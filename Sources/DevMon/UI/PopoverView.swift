@@ -147,6 +147,9 @@ struct PopoverView: View {
         case .agents: tab = .agents
         case .dev: tab = .dev
         case .cleanup: openCleanup()
+        case .updates:
+            UserDefaults.standard.set(AppsTab.updates.rawValue, forKey: "appsTab")
+            MainWindow.shared.show(store: store, page: .apps)
         case .none: break
         }
     }

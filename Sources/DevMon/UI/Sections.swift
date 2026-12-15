@@ -60,7 +60,7 @@ struct MetricTiles: View {
 // MARK: Worth a look
 
 /// Where an item under "Worth a look" can be dealt with.
-enum LookTarget { case agents, dev, cleanup, none }
+enum LookTarget { case agents, dev, cleanup, updates, none }
 
 struct LookItem: Identifiable {
     enum Level { case danger, warn, info, ok }
@@ -99,6 +99,12 @@ extension Store {
         if !health.sleepBlockers.isEmpty {
             out.append(LookItem(id: "sleep", level: .info, text: L("Preventing sleep: %@", health.sleepBlockers.prefix(2).joined(separator: ", ")),
                                 value: "", target: .none))
+        }
+        if !appUpdates.isEmpty {
+            let brew = brewUpdates.count
+            out.append(LookItem(id: "updates", level: .info,
+                                text: appUpdates.count == 1 ? L("1 app update") : L("%ld app updates", appUpdates.count),
+                                value: brew > 0 ? L("%ld with brew", brew) : "", target: .updates))
         }
         if cleanTotal > 0 {
             out.append(LookItem(id: "clean", level: .ok, text: L("Space to clean"), value: Format.bytes(cleanTotal), target: .cleanup))

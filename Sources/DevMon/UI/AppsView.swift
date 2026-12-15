@@ -11,11 +11,23 @@ struct AppsView: View {
     /// Leftovers the user unticked or ticked, per app; everything else follows its default (personal data off).
     @State private var picks: [String: Set<String>] = [:]
     @State private var armed: String?
+    @AppStorage("appsTab") private var tab: AppsTab = .all
+    @AppStorage("appUpdates") private var updatesOn = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10 * zoom) {
+            // Updates is opt-in; until it is on, the tab only shows how to turn it on.
+            Segmented(options: [(.all, L("All")), (.updates, store.appUpdates.isEmpty ? L("Updates") : L("Updates %ld", store.appUpdates.count))],
+                      selection: $tab)
+            if tab == .updates { UpdatesView() } else { allApps }
+        }
+        .onAppear { if updatesOn { store.checkUpdates() } }
+    }
+
+    private var allApps: some View {
         let q = search.lowercased()
         let apps = store.installedApps.filter { q.isEmpty || $0.name.lowercased().contains(q) || $0.bundleID.lowercased().contains(q) }
-        VStack(spacing: 10 * zoom) {
+        return VStack(spacing: 10 * zoom) {
             HStack(spacing: 6 * zoom) {
                 Image(systemName: "magnifyingglass").foregroundStyle(t.muted)
                 TextField(L("Search apps"), text: $search).textFieldStyle(.plain)

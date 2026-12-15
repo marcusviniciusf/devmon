@@ -177,6 +177,9 @@ extension Store {
             {"id": "s", "label": "Semanal", "windowMins": 10080, "usedPercent": 18}]}]}
         """)
         installedApps = demoApps(gb: gb, now: now)
+        appUpdates = demoUpdates()
+        updatesCheckedAt = now.addingTimeInterval(-2 * 3600)
+        updateJobs = ["/Applications/LocalSend.app": .running]
         recomputeInsight()
     }
 
@@ -209,5 +212,21 @@ extension Store {
                 ("Caches/us.zoom.xos", .cache, 0.05), ("Logs/zoom.us", .log, 0.01),
                 ("Saved Application State/us.zoom.xos.savedState", .state, 0.001)]),
         ].sorted { $0.total > $1.total }
+    }
+
+    private func demoUpdates() -> [AppUpdate] {
+        func update(_ name: String, _ id: String, _ from: String, _ to: String, _ route: AppUpdate.Route,
+                    _ size: AppUpdate.Size, _ home: String) -> AppUpdate {
+            AppUpdate(path: "/Applications/\(name).app", name: name, bundleID: id, installed: from, latest: to,
+                      homepage: home, route: route, size: size)
+        }
+        return [
+            update("LocalSend", "org.localsend.localsendApp", "1.18.2", "1.19.1", .brew("localsend"), .minor, "https://localsend.org/"),
+            update("Android Studio", "com.google.android.studio", "2026.1", "2026.2.3.6", .brew("android-studio"), .minor,
+                   "https://developer.android.com/studio/"),
+            update("Cursor", "com.todesktop.230313mzl4w4u92", "3.32.2", "4.0.1", .brew("cursor"), .major, "https://www.cursor.com/"),
+            update("Google Chrome", "com.google.Chrome", "159.0", "160.0.8201.12", .selfUpdating, .major, "https://www.google.com/chrome/"),
+            update("Rectangle", "com.knollsoft.Rectangle", "2.0.5", "2.0.6", .selfUpdating, .patch, "https://rectangleapp.com/"),
+        ]
     }
 }

@@ -49,6 +49,19 @@ final class Store: ObservableObject {
     @Published var installedApps: [InstalledApp] = []
     @Published var appsScanning = false
     @Published var uninstalling: String?   // path of the app being removed
+    // App updates (opt-in; logic in StoreUpdates.swift)
+    @Published var appUpdates: [AppUpdate] = []
+    @Published var updatesChecking = false
+    @Published var updatesError: String?
+    @Published var updatesCheckedAt = UserDefaults.standard.object(forKey: "appUpdatesCheckedAt") as? Date
+    /// App path -> where its `brew upgrade` stands. No entry: nothing running for it.
+    @Published var updateJobs: [String: UpdateJob] = [:]
+    var caskIndex: [String: CaskInfo]?
+    var updateQueue: [AppUpdate] = []
+    var updateRunning = false
+    var updateCancelled: Set<String> = []
+    let updateProcess = ProcessBox()
+    var updateBatch: (done: [(name: String, version: String)], failed: [String]) = ([], [])
     @Published var health = HealthSnapshot()
     @Published var insight: Insight?
     @Published var resolvedMessage: String?
@@ -90,6 +103,11 @@ final class Store: ObservableObject {
         cpuAlerts = CPUAlerts()
         cpuAlerts?.onQuit = { [weak self] pids in self?.terminate(pids: pids, force: false) }
         cpuAlerts?.onOpen = { NotificationCenter.default.post(name: .devmonShowPopover, object: nil) }
+        cpuAlerts?.onOpenPage = { [weak self] page in
+            guard let self else { return }
+            if page == .apps { UserDefaults.standard.set(AppsTab.updates.rawValue, forKey: "appsTab") }
+            MainWindow.shared.show(store: self, page: page)
+        }
         tickFast()
         tickSlow()
         tickVerySlow()
@@ -194,6 +212,7 @@ final class Store: ObservableObject {
         if verySlowTicks % 24 == 0 { scanCleanup() }
         verySlowTicks += 1
         refreshAISpend()
+        checkUpdates()
         DispatchQueue.global(qos: .background).async {
             let bt = HealthSampler.bluetooth()
             let disk = HealthSampler.disk()
