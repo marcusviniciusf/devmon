@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-6-orange" alt="Swift 6">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
-  <img src="https://img.shields.io/badge/network-none-blue" alt="No network">
+  <img src="https://img.shields.io/badge/network-opt--in-blue" alt="No network unless you opt in">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
@@ -38,7 +38,7 @@ Activity Monitor tells you **what** is running. DevMon tells you **why your Mac 
 - **It keeps an eye on your coding agents.** Every Claude Code, Codex or OpenCode session, the repos it works in, its MCP servers, what it costs today, and what it left running after it finished.
 - **It gets your disk back.** DerivedData, simulators, AVDs, Gradle caches and the `node_modules` of projects you haven't touched in months, found and moved to the Trash safely.
 
-All of it in about 17 MB of memory and 0.5% CPU while the popover is closed. No network, no sudo, no dependencies.
+All of it in about 17 MB of memory and 0.5% CPU while the popover is closed. No network unless you opt in, no sudo, no dependencies.
 
 ## A quick tour
 
@@ -119,6 +119,19 @@ How it decides what is safe: [Cleanup, safely](#cleanup-safely).
 - **Homebrew apps are uninstalled with Homebrew.** The row says so and shows the exact command, `brew uninstall --cask <name>`. brew deletes the app right away (no Trash) and keeps `brew list` right; the leftovers you ticked still go to the Trash. If brew fails, for example because a cask needs the admin password, DevMon stops, touches nothing and shows brew's error.
 - Open apps and Apple's apps can't be removed. `DevMon --apps-report` prints the list without removing anything.
 
+### App updates (opt-in)
+
+<p align="center"><img src="docs/screenshots/updates.png" width="720" alt="Apps page, Updates tab: five apps with newer versions, three updated with Homebrew and two that update themselves"></p>
+
+Turn on **Check for app updates** in Settings, or on the Updates tab. It is off by default because it is the one feature that goes online.
+
+- **Where the versions come from:** Homebrew's public app list, [`formulae.brew.sh/api/cask.json`](https://formulae.brew.sh/api/cask.json). It is one file, the same for everyone, so nobody learns which apps you have. DevMon downloads it at most once a day (about 2 MB compressed). When the file has not changed, the server says so and nothing is downloaded.
+- **Which apps:** the ones in `/Applications` and `~/Applications` whose `.app` name is in that list. Apps installed with a `.pkg` (Zoom, for example) can't be matched by name, so they are not checked.
+- **Version check:** only the parts both versions have are compared. `2026.1` against `2026.1.2` counts as the same version, so a version written shorter never shows up as an update.
+- **Apps you installed with Homebrew** are updated by DevMon with `brew upgrade --cask --greedy <name>`, one at a time. `--greedy` is needed because brew skips apps that update themselves unless you ask. Tick several and click **Update N with Homebrew**, or update one row at a time. An open app is left unticked; **Quit & update** quits it, updates it and opens it again.
+- **Other apps** show how they update: **Relaunch** or **Open app** for apps that update themselves, **Open App Store**, or the developer's download page.
+- **When a batch finishes**, a notification lists what was updated. A failed update stays in the list with brew's error and the command to run in Terminal, for example when a cask needs the admin password.
+
 ### Health
 
 The popover's footer reads `SSD ok · thermal ok`. Hover either one for what it means, or see the whole story on the Overview page:
@@ -177,8 +190,8 @@ open ~/Applications/DevMon.app
 
 ### Uninstall DevMon
 
-- **Homebrew:** `brew uninstall --cask devmon` quits DevMon and removes it. Add `--zap` to also delete its settings (`~/Library/Preferences/dev.local.devmon.plist`).
-- **Disk image or source:** turn off **Open at login** in Settings, quit DevMon from the gear menu, and drag DevMon.app to the Trash. To remove its settings too, run `defaults delete dev.local.devmon`.
+- **Homebrew:** `brew uninstall --cask devmon` quits DevMon and removes it. Add `--zap` to also delete its settings (`~/Library/Preferences/dev.local.devmon.plist`) and the app-update list (`~/Library/Application Support/DevMon`).
+- **Disk image or source:** turn off **Open at login** in Settings, quit DevMon from the gear menu, and drag DevMon.app to the Trash. To remove its settings too, run `defaults delete dev.local.devmon` and delete `~/Library/Application Support/DevMon`.
 
 ## Usage
 
@@ -214,12 +227,12 @@ See what a scan would find without changing anything:
 
 ## Privacy
 
-- **No network.** No telemetry, no accounts, no analytics. The one exception is the **AI spend** card: the `ai-usage` script it runs asks Cursor's dashboard and the Codex CLI for your usage, with the sign-ins those tools already saved. Turn the card off in Settings to stop it.
+- **No network by default.** No telemetry, no accounts, no analytics. Two features go online. **App updates**, off by default, downloads Homebrew's public app list; nothing about your Mac is sent ([App updates](#app-updates-opt-in)). The **AI spend** card runs the `ai-usage` script, which asks Cursor's dashboard and the Codex CLI for your usage, with the sign-ins those tools already saved. Turn the card off in Settings to stop it.
 - **No sudo, no helper, no kernel extension.** Everything runs as your user.
 - **No Accessibility permission.** The `⌥M` hotkey uses the Carbon hotkey API.
 - **Permissions DevMon can ask for:**
   - **Menu Bar** (macOS 26 and later), to show the icon.
-  - **Notifications**, only if you turn on CPU alerts.
+  - **Notifications**, only if you turn on CPU alerts or app updates.
   - **Automation → Finder**, only when you click **Empty Trash**, or remove an app owned by root.
   - **Login Items**, only if you turn on **Open at login**.
 
@@ -248,6 +261,7 @@ DevMon is about 7,000 lines of Swift: an AppKit status item and window, with Swi
 | SSD | `diskutil info` (SMART status), `smartctl -a -j` when smartmontools is installed |
 | Thermal level | `ProcessInfo.thermalState` |
 | Installed apps | `/Applications`, `~/Applications`, Spotlight's last-used date, `brew info --installed --cask` |
+| App updates (opt-in) | Homebrew's public `cask.json`, cached as a small index in `~/Library/Application Support/DevMon`; `brew upgrade --cask --greedy` |
 | AI spend | The `ai-usage` script bundled in AI Usage.app (or `~/.local/bin/ai-usage`, or `DEVMON_AI_USAGE`), which prints JSON |
 
 </details>
@@ -320,6 +334,7 @@ Force any setting for a single run, for example `-language es -popoverTab dev -t
 
 - `-popoverTab summary|processes|agents|dev` opens that tab.
 - `-windowPage overview|processes|agents|dev|cleanup|apps|settings` picks the main window's page.
+- `-appsTab all|updates` picks the Apps page's tab.
 - `-expandPort <name>`, `-expandAgent <session name>` and `-expandApp <name>` open that row.
 - `-showSystemPorts YES` opens System and apps; `-showLeftovers YES` opens Left behind by agents.
 

@@ -22,5 +22,8 @@ cask "devmon" do
 
   uninstall quit: "dev.local.devmon"
 
-  zap trash: "~/Library/Preferences/dev.local.devmon.plist"
+  zap trash: [
+    "~/Library/Application Support/DevMon",
+    "~/Library/Preferences/dev.local.devmon.plist",
+  ]
 end

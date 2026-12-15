@@ -12,12 +12,14 @@ final class CPUAlerts: NSObject, UNUserNotificationCenterDelegate {
     var watch = CPUWatch()
     var onQuit: (([pid_t]) -> Void)?
     var onOpen: (() -> Void)?
+    /// A notification that names a page (app updates) opens the main window there instead of the popover.
+    var onOpenPage: ((MainPage) -> Void)?
 
     static var enabled: Bool { UserDefaults.standard.object(forKey: "cpuAlerts") as? Bool ?? true }
     static var line: Int { UserDefaults.standard.object(forKey: "cpuAlertLine") as? Int ?? 85 }
 
     /// UNUserNotificationCenter needs a real app bundle; `swift run` and tests have none.
-    private static var canNotify: Bool { Bundle.main.bundleURL.pathExtension == "app" }
+    static var canNotify: Bool { Bundle.main.bundleURL.pathExtension == "app" }
 
     override init() {
         super.init()
@@ -69,12 +71,31 @@ final class CPUAlerts: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        let pids = (response.notification.request.content.userInfo["pids"] as? [Int] ?? []).map { pid_t($0) }
+        let info = response.notification.request.content.userInfo
+        let pids = (info["pids"] as? [Int] ?? []).map { pid_t($0) }
+        let page = (info["page"] as? String).flatMap(MainPage.init(rawValue:))
         let action = response.actionIdentifier
         Task { @MainActor in
             if action == Self.quitAction { self.onQuit?(pids) }
-            else if action == UNNotificationDefaultActionIdentifier { self.onOpen?() }
+            else if action == UNNotificationDefaultActionIdentifier {
+                if let page { self.onOpenPage?(page) } else { self.onOpen?() }
+            }
         }
         completionHandler()
+    }
+}
+
+/// One-off notifications outside CPU alerts (app updates). `CPUAlerts` is the delegate that handles the click.
+@MainActor
+enum Notify {
+    static func post(id: String, title: String, body: String, page: MainPage? = nil) {
+        guard CPUAlerts.canNotify else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        if let page { content.userInfo = ["page": page.rawValue] }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { err in
+            if let err { NSLog("DevMon notification failed: %@", err.localizedDescription) }
+        }
     }
 }

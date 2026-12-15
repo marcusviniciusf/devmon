@@ -79,6 +79,7 @@ struct MainView: View {
     @AppStorage("textSize") private var textSize: TextSize = .standard
     @AppStorage("windowPage") private var page: MainPage = .overview
     @AppStorage("procTab") private var procTab: ProcTab = .projects
+    @AppStorage("appsTab") private var appsTab: AppsTab = .all
     @Environment(\.colorScheme) private var scheme
     @State private var query = ""
     private var zoom: CGFloat { textSize.factor }
@@ -113,7 +114,9 @@ struct MainView: View {
             nav(.dev, devPorts > 0 ? "\(devPorts)" : nil)
             group(L("Maintain"))
             nav(.cleanup, store.cleanTotal > 0 ? Format.shortBytes(store.cleanTotal) : nil)
-            nav(.apps, store.installedApps.isEmpty ? nil : "\(store.installedApps.count)")
+            // With updates waiting, the badge counts those, in green, instead of the installed apps.
+            nav(.apps, store.appUpdates.isEmpty ? (store.installedApps.isEmpty ? nil : "\(store.installedApps.count)")
+                                                : "\(store.appUpdates.count)", highlight: !store.appUpdates.isEmpty)
             group("DevMon")
             nav(.settings, nil)
             Spacer(minLength: 12 * zoom)
@@ -135,14 +138,19 @@ struct MainView: View {
             .padding(.horizontal, 9 * zoom).padding(.top, 10 * zoom).padding(.bottom, 2 * zoom)
     }
 
-    private func nav(_ p: MainPage, _ badge: String?) -> some View {
+    private func nav(_ p: MainPage, _ badge: String?, highlight: Bool = false) -> some View {
         Button { page = p } label: {
             HStack(spacing: 9 * zoom) {
                 Image(systemName: p.icon).frame(width: 16 * zoom)
                     .foregroundStyle(page == p ? t.accent : t.muted)
                 Text(p.title).foregroundStyle(page == p ? t.text : t.text.opacity(0.85))
                 Spacer(minLength: 4 * zoom)
-                if let badge { Text(badge).font(.system(size: 10.5 * zoom)).foregroundStyle(t.muted).monospacedDigit() }
+                if let badge {
+                    Text(badge).font(.system(size: 10.5 * zoom, weight: highlight ? .semibold : .regular)).monospacedDigit()
+                        .foregroundStyle(highlight ? t.ok : t.muted)
+                        .padding(.horizontal, highlight ? 6 * zoom : 0).padding(.vertical, highlight ? 1 * zoom : 0)
+                        .background(highlight ? t.ok.opacity(0.16) : .clear, in: Capsule())
+                }
             }
             .padding(.horizontal, 9 * zoom).padding(.vertical, 6 * zoom)
             .background(page == p ? t.line : .clear, in: RoundedRectangle(cornerRadius: 7 * zoom))
@@ -232,6 +240,7 @@ struct MainView: View {
                     case .agents: page = .agents
                     case .dev: page = .dev
                     case .cleanup: page = .cleanup
+                    case .updates: appsTab = .updates; page = .apps
                     case .none: break
                     }
                 }
@@ -291,6 +300,7 @@ struct SettingsPage: View {
     @AppStorage("cpuAlerts") private var cpuAlerts = true
     @AppStorage("cpuAlertLine") private var cpuAlertLine = 85
     @AppStorage("aiSpend") private var aiSpendOn = true
+    @AppStorage("appUpdates") private var appUpdatesOn = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var copied = false
 
@@ -333,6 +343,14 @@ struct SettingsPage: View {
                         Toggle("", isOn: $aiSpendOn).toggleStyle(.switch).tint(t.ok)
                             .onChange(of: aiSpendOn) { _, _ in store.refreshAISpend() }
                     }
+                }
+                row("arrow.down.circle", L("Check for app updates"),
+                    L("Downloads Homebrew's public app list (about 2 MB) once a day. Nothing about your Mac is sent.")) {
+                    Toggle("", isOn: $appUpdatesOn).toggleStyle(.switch).tint(t.ok)
+                        .onChange(of: appUpdatesOn) { _, on in
+                            if on { store.cpuAlerts?.requestPermission() }
+                            store.checkUpdates(force: on)
+                        }
                 }
                 row("keyboard", L("Search processes")) {
                     Text("⌥ M").font(.system(size: 11 * zoom))
